@@ -60,7 +60,7 @@ class PermissionController extends Controller
         $request->validate(['name' => 'required|unique:permissions,name,' . $permission->id]);
         $permission->update(['name' => $request->name]);
 
-        return redirect()->route('admin.permissions.index')->with('success', 'Permissios updated.');
+        return redirect()->route('permissions.index')->with('success', 'Permissios updated.');
     }
 
     /**

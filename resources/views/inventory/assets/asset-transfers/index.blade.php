@@ -184,7 +184,7 @@
 
                     <table class="w-full text-sm text-left text-gray-500 dark:text-gray-400">
 
-                        <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-300">
+                        <thead class="text-xs text-center text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-300">
 
                             <tr>
                                 <th class="px-6 py-3">No</th>
@@ -270,19 +270,34 @@
 
                                     {{-- Actions --}}
                                     <td class="px-6 py-4">
+                                        <div class="flex text-center gap-2">
 
-                                        @if ($transfer->asset)
-                                            <a href="{{ route('assets.show', $transfer->asset) }}"
-                                               class="font-medium text-blue-600 hover:underline dark:text-blue-400">
-                                                Asset Details
-                                            </a>
-                                            <a href="{{ route('assets.transfers.show', $transfer->id) }}"
-                                               class="font-medium text-blue-600 hover:underline dark:text-blue-400">
-                                                Details
-                                            </a>
-                                        @else
+                                            @if ($transfer->asset)
+                                                <a href="{{ route('assets.show', $transfer->asset) }}"
+                                                   class="font-medium text-blue-600 whitespace-nowrap hover:underline dark:text-blue-400">
+                                                    Asset Details
+                                                </a>
+                                                <a href="{{ route('assets.transfers.show', $transfer->id) }}"
+                                                   class="font-medium text-blue-600 hover:underline dark:text-blue-400">
+                                                    Details
+                                                </a>
+
+                                            @else
                                             <span class="text-gray-400">-</span>
-                                        @endif
+                                            @endif
+                                            <form action="{{ route('asset-transfers.destroy', $transfer) }}"
+                                                method="POST"
+                                                onsubmit="return confirm('Are you sure you want to delete this transfer history? The asset will be returned to its previous outlet.')">
+
+                                                @csrf
+                                                @method('DELETE')
+
+                                                <button type="submit"
+                                                    class="text-red-600 hover:text-red-800 dark:text-red-400 font-medium">
+                                                    Delete
+                                                </button>
+                                            </form>
+                                        </div>
 
                                     </td>
 

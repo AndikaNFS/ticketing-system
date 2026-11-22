@@ -99,119 +99,205 @@
 
 
                     {{-- Back --}}
-                    <div class="grid grid-cols-2 items-center mb-4">
-                        {{-- <div class=""> --}}
-                            <a
-                                href="{{ route('assets.index') }}"
-                                class="text-sm text-blue-600 hover:underline"
-                            >
-                                ← Back to Site List
-                            </a>
+                    {{-- <div class="grid grid-cols-2 items-center mb-4"> --}}
+                    <div class="w-full mb-5 space-y-4">
+                        {{-- Top Toolbar --}}
+                        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 
-                        {{-- </div> --}}
-                        
-                        <div class="flex justify-end items-center">
-                            <div class="flex justify-end mr-3">
-                                <button type="button" id="printSelectedAssets" 
-                                    class="px-1 py-1 w-28 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg">
-                                    Print Barcode
+                            {{-- Back --}}
+                            <div>
+                                <a href="{{ route('assets.index') }}"
+                                class="inline-flex items-center gap-2 text-sm font-medium
+                                        text-blue-600 hover:text-blue-800 dark:text-blue-400">
+                                    <i class="fa-solid fa-arrow-left"></i>
+                                    Back to Site List
+                                </a>
+                            </div>
+
+                            {{-- Selected Action --}}
+                            <div class="relative w-full lg:w-auto">
+
+                                <button id="multiLevelDropdownButton"
+                                        data-dropdown-toggle="multi-dropdown"
+                                        type="button"
+                                        class="inline-flex w-full lg:w-auto items-center justify-center
+                                            gap-2 rounded-lg border border-gray-300 font-bold font-sans
+                                            bg-white px-3 py-2.5 text-sm
+                                            dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+
+                                    Action
+                                    <svg class="w-4 h-4 ms-1.5 -me-0.5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 9-7 7-7-7"/></svg>
                                 </button>
-                            </div>
-                            
-                            <!-- Dropdown menu Export-->
-                            <div id="dropdown" class="z-10 hidden bg-white divide-y divide-gray-100 rounded-lg shadow-s w-auto dark:bg-gray-700">
-                                <ul class=" text-sm text-gray-700 dark:text-white" aria-labelledby="dropdownDefaultButton">
-                                    
-                                    <li class="">
-                                        <a href="{{ route('assets.outlet.export', array_merge(
-                                            ['outlet' => $outlet->id],
-                                            request()->only(['category_id', 'source_outlet_id', 'search'])
-                                            ))}}" 
-                                            class="block px-2 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white">Excel</a>
-                                    </li>
-                                    <li class="">
-                                        <a href="{{ route('assets.outlet.export-pdf', array_merge(['outlet' => $outlet->id],
-                                            request()->only(['category_id', 'source_outlet_id', 'search'])
-                                            )) }}" 
-                                            class="block px-2 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white">PDF</a>
+
+                                {{-- Dropdown --}}
+                                <div id="multi-dropdown"
+                                    class="z-30 hidden w-full lg:w-52 rounded-lg
+                                            border border-gray-200 bg-white shadow-lg
+                                            dark:border-gray-600 dark:bg-gray-700">
+
+                                    <ul class=" text-sm text-gray-700
+                                            dark:text-gray-200">
+
+                                        {{-- Export --}}
+                                        <li>
+                                            <button id="doubleDropdownButton"
+                                                    data-dropdown-toggle="doubleDropdown"
+                                                    data-dropdown-placement="right-start"
+                                                    type="button"
+                                                    class="flex w-full items-center justify-between
+                                                        rounded-lg px-3 py-2.5
+                                                        hover:bg-gray-100 dark:hover:bg-gray-600">
+
+                                                <span>
+                                                    <i class="fa-solid fa-file-export mr-2"></i>
+                                                    Export
+                                                </span>
+                                                <svg class="h-4 w-4 ms-auto rtl:rotate-180" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 5 7 7-7 7"/></svg>
+                                            </button>
+
+                                            <div id="doubleDropdown"
+                                                class="z-40 hidden w-36 rounded-lg
+                                                        border border-gray-200 bg-white shadow-lg
+                                                        dark:border-gray-600 dark:bg-gray-700">
+
+                                                <ul class="p-2 space-y-1 text-sm">
+
+                                                    <li>
+                                                        <a href="{{ route('assets.outlet.export', array_merge(
+                                                            ['outlet' => $outlet->id],
+                                                            request()->only(['category_id', 'search'])
+                                                        )) }}"
+                                                        class="block rounded-lg px-3 py-2
+                                                                hover:bg-gray-100 hover:text-green-600
+                                                                dark:hover:bg-gray-600">
+                                                            <i class="fa-solid fa-file-excel mr-2"></i>
+                                                            Excel
+                                                        </a>
+                                                    </li>
+
+                                                    <li>
+                                                        <a href="{{ route('assets.outlet.export-pdf', array_merge(
+                                                            ['outlet' => $outlet->id],
+                                                            request()->only(['category_id', 'source_outlet_id', 'search'])
+                                                        )) }}"
+                                                        class="block rounded-lg px-3 py-2
+                                                                hover:bg-gray-100 hover:text-green-600
+                                                                dark:hover:bg-gray-600">
+                                                            <i class="fa-solid fa-file-pdf mr-2"></i>
+                                                            PDF
+                                                        </a>
+                                                    </li>
+
+                                                </ul>
+                                            </div>
                                         </li>
-                                    <li>
-                                    </li>
-                                </ul>
+
+                                        {{-- <li>
+                                            <button type="button"
+                                                    onclick="document.getElementById('importPhotoModal').classList.remove('hidden')"
+                                                    class="flex w-full items-center rounded-lg px-3 py-2.5
+                                                        hover:bg-gray-100 dark:hover:bg-gray-600">
+
+                                                <i class="fa-solid fa-images mr-2"></i>
+                                                Import Foto
+                                            </button>
+                                        </li> --}}
+                                        <div class="w-full p-2 bg-gray-400  text-center">
+                                            <span class=" text-sm text-gray-900 ">Selected Action</span>
+
+                                        </div>
+
+                                        <li>
+                                            <button type="button"
+                                                    id="printSelectedAssets"
+                                                    class="flex w-full items-center rounded-lg px-3 py-2.5
+                                                        hover:bg-gray-100 dark:hover:bg-gray-600">
+
+                                                <i class="fa-solid fa-barcode mr-2"></i>
+                                                Print Barcode
+                                            </button>
+                                        </li>
+
+                                        <li>
+                                            <button type="button"
+                                                    id="transferSelectedAssets"
+                                                    class="flex w-full items-center rounded-lg px-3 py-2.5
+                                                        hover:bg-gray-100 dark:hover:bg-gray-600">
+
+                                                <i class="fa-solid fa-right-left mr-2"></i>
+                                                Transfer Asset
+                                            </button>
+                                        </li>
+
+                                    </ul>
+                                </div>
                             </div>
-                            {{-- Export --}}
-                           <div class="pr-4">
-                               <button id="dropdownDefaultButton" data-dropdown-toggle="dropdown" class=" w-full sm:w-auto font-medium rounded-md text-sm bg-blue-700 py-1 px-1 text-center inline-flex items-center" type="button">
-                                   <span class="text-md text-white font-medium">Export</span>
-                               </button>
-                           </div>
-                            {{-- Filter Category --}}
+                        </div>
+
+                        {{-- Filter & Search --}}
+                        <div class="">
+
+                            {{-- Category Filter --}}
                             @php
                                 $isWarehouse = request()->routeIs('assets.warehouse');
                             @endphp
-                            {{-- <form action="{{ url()->current() }}" method="GET" --}}
-                            <form action="{{  $isWarehouse
-                                ? route('assets.warehouse', $outlet->id)
-                                : route('assets.outlet', $outlet->id) }}" 
-                                method="GET"
-                                class="flex flex-col md:flex-row pr-3 gap-3">
-                                <div class="col-span-2 sm:col-span-1">
-    
-                                    <select
-                                    name="category_id"
+                            <form action="{{ $isWarehouse
+                                    ? route('assets.warehouse', $outlet->id)
+                                    : route('assets.outlet', $outlet->id) }}" 
+                                    method="GET" class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                                <div class="">
+                                    <select name="category_id"
                                         onchange="this.form.submit()"
-                                        class="w-full md:w-36 text-sm rounded-lg  border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-                                    >
-                                        <option value="">All Category</option>
-    
-                                        @foreach ($categories as $category)
-                                            <option
-                                                value="{{ $category->id }}"
-                                                {{ request('category_id') == $category->id ? 'selected' : '' }}
-                                            >
-                                                {{ $category->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div>
-                                    <select
-                                        name="source_outlet_id"
-                                        onchange="this.form.submit()"
-                                        class="w-full md:w-40 text-sm rounded-lg border-gray-300 dark:border-gray-700
-                                            dark:bg-gray-800 dark:text-gray-200"
-                                    >
-                                        <option value="">All Source Site</option>
+                                        class="w-full rounded-lg px-4 py-2.5 border-gray-300
+                                            bg-white text-sm
+                                            dark:border-gray-600 dark:bg-gray-700 dark:text-white">
 
-                                        @foreach ($sourceOutlets as $sourceOutlet)
-                                            <option
-                                                value="{{ $sourceOutlet->id }}"
-                                                {{ request('source_outlet_id') == $sourceOutlet->id ? 'selected' : '' }}
-                                            >
-                                                {{ $sourceOutlet->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
+                                    <option value="">All Category</option>
+
+                                    @foreach ($categories as $category)
+                                        <option value="{{ $category->id }}"
+                                            {{ request('category_id') == $category->id ? 'selected' : '' }}>
+                                            {{ $category->name }}
+                                        </option>
+                                    @endforeach
+
+                                </select>
+
                                 </div>
-                                <div class="flex flex-col justify-center sm:flex-row gap-2">
+                                <select
+                                    name="source_outlet_id"
+                                    onchange="this.form.submit()"
+                                    class="w-full rounded-lg px-4 py-2.5 border-gray-300
+                                        bg-white text-sm
+                                        dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                >
+                                    <option value="">All Source Site</option>
+
+                                    @foreach ($sourceOutlets as $sourceOutlet)
+                                        <option
+                                            value="{{ $sourceOutlet->id }}"
+                                            {{ request('source_outlet_id') == $sourceOutlet->id ? 'selected' : '' }}
+                                        >
+                                            {{ $sourceOutlet->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <div class="flex w-full gap-2">
     
-                                    {{-- Search --}}
-                                    <input
-                                        type="text"
+                                    <input type="text"
                                         name="search"
                                         value="{{ $search ?? '' }}"
                                         placeholder="Search Asset Number, Serial Number, Device..."
-                                        class="w-full sm:w-56 text-sm rounded-lg border-gray-300
-                                            dark:border-gray-600 dark:bg-gray-700
-                                            dark:text-white"
-                                    >
+                                        class="min-w-0 flex-1 rounded-lg border border-gray-300
+                                                bg-white  text-sm
+                                                dark:border-gray-600 dark:bg-gray-700
+                                                dark:text-white">
     
+                                    <button type="submit"
+                                            class="inline-flex shrink-0 items-center justify-center
+                                                rounded-lg bg-blue-600 px-4 py-2.5
+                                                text-white hover:bg-blue-700">
     
-                                    <button
-                                        type="submit"
-                                        class="px-4 py-2 bg-blue-600 text-white rounded-lg
-                                            hover:bg-blue-700"
-                                    >
                                         <svg class="w-6 h-6 text-gray-800 dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
                                         <path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="m21 21-3.5-3.5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/>
                                         </svg>
@@ -220,22 +306,20 @@
     
                                     @if ($search)
                                         <a href="{{ $isWarehouse
-                                            ? route('assets.warehouse', $outlet->id)
-                                            : route('assets.outlet', $outlet->id) }}"
-                                            class="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
+                                    ? route('assets.warehouse', $outlet->id)
+                                    : route('assets.outlet', $outlet->id) }}"
+                                        class="inline-flex shrink-0 items-center justify-center
+                                                rounded-lg bg-gray-500 px-4 py-2.5
+                                                text-sm text-white hover:bg-gray-600">
                                             Reset
                                         </a>
                                     @endif
-                                </div>
-                            </form>    
     
-                            {{-- Search --}}
-                            {{-- <form action="{{ route('assets.outlet', $outlet) }}" method="GET"
-                            class="">
-                            
-                            </form> --}}
+                                </div>
+                            </form>
 
                         </div>
+                          
                         
 
                     </div>
@@ -518,9 +602,34 @@
 
             const selectAll = document.getElementById('selectAllAssets');
             const printButton = document.getElementById('printSelectedAssets');
+            const transferButton = document.getElementById('transferSelectedAssets');
 
             const getCheckboxes = () => {
                 return document.querySelectorAll('.asset-checkbox');
+            };
+
+            // Get selected asset IDs (shared by Print & Transfer)
+            const getSelectedIds = () => {
+                return Array.from(getCheckboxes())
+                    .filter(checkbox => checkbox.checked)
+                    .map(checkbox => checkbox.value);
+            };
+
+            // Update Select All checkbox state
+            const updateSelectAll = () => {
+                const checkboxes = getCheckboxes();
+                const checkedCount = Array.from(checkboxes)
+                    .filter(checkbox => checkbox.checked).length;
+
+                if (selectAll) {
+                    selectAll.checked =
+                        checkboxes.length > 0 &&
+                        checkedCount === checkboxes.length;
+
+                    selectAll.indeterminate =
+                        checkedCount > 0 &&
+                        checkedCount < checkboxes.length;
+                }
             };
 
             // Select All
@@ -528,14 +637,19 @@
                 getCheckboxes().forEach(checkbox => {
                     checkbox.checked = this.checked;
                 });
+
+                updateSelectAll();
             });
 
-            // Print selected assets
+            // Individual checkbox change
+            getCheckboxes().forEach(checkbox => {
+                checkbox.addEventListener('change', updateSelectAll);
+            });
+
+            // Print selected assets (existing functionality)
             printButton?.addEventListener('click', function () {
 
-                const selectedIds = Array.from(getCheckboxes())
-                    .filter(checkbox => checkbox.checked)
-                    .map(checkbox => checkbox.value);
+                const selectedIds = getSelectedIds();
 
                 if (selectedIds.length === 0) {
                     alert('Please select at least one asset.');
@@ -558,6 +672,40 @@
                             '?' + params.toString();
 
                 window.open(url, '_blank');
+            });
+
+            // Transfer selected assets
+            transferButton?.addEventListener('click', function () {
+
+                const selectedIds = getSelectedIds();
+
+                if (selectedIds.length === 0) {
+                    alert('Please select at least one asset to transfer.');
+                    return;
+                }
+
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = "{{ route('asset-transfers.form-selected') }}";
+
+                // CSRF Token
+                const csrf = document.createElement('input');
+                csrf.type = 'hidden';
+                csrf.name = '_token';
+                csrf.value = "{{ csrf_token() }}";
+                form.appendChild(csrf);
+
+                // Selected Asset
+                selectedIds.forEach(id => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'asset_ids[]';
+                    input.value = id;
+                    form.appendChild(input);
+                });
+
+                document.body.appendChild(form);
+                form.submit();
             });
 
         });

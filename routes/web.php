@@ -291,16 +291,20 @@ Route::prefix('inventory')->middleware(['auth', 'role:superadmin|admin|admin1|in
     Route::get('/assets', [AssetController::class, 'index'])->name('assets.index');
     Route::get('/assets/outlet/{outlet}', [AssetController::class, 'outlet'])->name('assets.outlet');
     Route::get('/assets/outlet/{outlet}/warehouse', [AssetController::class, 'warehouse'])->name('assets.warehouse');
-    Route::get('/assets/outlet/{outlet}/create', [AssetController::class, 'create'])->name('assets.create');
+    Route::get('/assets/outlet/{outlet}/create', [AssetController::class, 'create'])->middleware('permission:assets.create')->name('assets.create');
     Route::post('/assets/outlet/{outlet}', [AssetController::class, 'store'])->name('assets.store');
     Route::get('/assets/barcode/print', [AssetController::class, 'printBarcode'])->name('assets.barcode.print');
     Route::get('/assets/{asset}', [AssetController::class, 'show'])->name('assets.show');
-    Route::get('/assets/{asset}/edit', [AssetController::class, 'edit'])->name('assets.edit');
+    Route::get('/assets/{asset}/edit', [AssetController::class, 'edit'])->middleware('permission:assets.edit')->name('assets.edit');
     Route::put('/assets/{asset}', [AssetController::class, 'update'])->name('assets.update');
-    Route::delete('/assets/{asset}', [AssetController::class, 'destroy'])->name('assets.destroy');
+    Route::delete('/assets/{asset}', [AssetController::class, 'destroy'])->middleware('permission:asset.delete')->name('assets.destroy');
     Route::post('/assets/{asset}/generate-asset-number', [AssetController::class, 'generateAssetNumber'])->name('assets.generate-asset-number');
     Route::post('/assets/generate-asset-number-create', [AssetController::class, 'generateAssetNumberCreate'])->name('assets.generate-asset-number-create');
-    
+    Route::delete('/asset-transfers/{transfer}', [AssetTransferController::class, 'destroy'])->middleware('permission:transfers.delete')->name('asset-transfers.destroy');
+    // Route::post('/assets/transfer-selected', [AssetTransferController::class, 'createSelected'])->name('asset-transfers.form-selected');
+    Route::post('/assets/transfer-selected/form', [AssetTransferController::class, 'formSelected'])->name('asset-transfers.form-selected');
+    Route::post('/assets/transfer-selected/confirm', [AssetTransferController::class, 'storeSelected'])->name('asset-transfers.store-selected');
+
     // Upload Image
     Route::post('/assets/{asset}/images', [AssetImageController::class, 'store'])->name('assets.images.store');
     Route::delete('/assets/{asset}/images/{image}', [AssetImageController::class, 'destroy'])->name('assets.images.destroy');

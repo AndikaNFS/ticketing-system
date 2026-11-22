@@ -163,4 +163,168 @@ class AssetTransferController extends Controller
 
         return view('inventory.assets.asset-transfers.show', compact('transfer'));
     }
+
+    public function formSelected(Request $request)
+    {
+        $validated = $request->validate([
+            'asset_ids' => 'required|array|min:1',
+            'asset_ids.*' => 'required|integer|distinct|exists:assets,id',
+        ]);
+
+        $assets = Asset::with('inventory.category')
+            ->whereIn('id', $validated['asset_ids'])
+            ->get();
+
+        if ($assets->count() !== count($validated['asset_ids'])) {
+            return back()->with('error', 'Some selected assets were not found.');
+        }
+
+        // Pastikan semua asset berada pada outlet yang sama
+        $outletIds = $assets->pluck('outlet_id')->unique();
+
+        if ($outletIds->count() !== 1) {
+            return back()->with(
+                'error',
+                'Please select assets from the same outlet.'
+            );
+        }
+
+        $sourceOutlet = Outlet::findOrFail($outletIds->first());
+
+        // Outlet tujuan (exclude outlet asal)
+        $outlets = Outlet::where('id', '!=', $sourceOutlet->id)
+            ->orderBy('name')
+            ->get();
+
+        return view('inventory.assets.asset-transfers.transfer-selected', compact('assets', 'sourceOutlet', 'outlets'));
+    }
+    
+    public function storeSelected(Request $request)
+    {
+        $validated = $request->validate([
+            'asset_ids' => 'required|array|min:1',
+            'asset_ids.*' => 'required|integer|distinct|exists:assets,id',
+            'to_outlet_id' => 'required|integer|exists:outlets,id',
+            'transfer_date' => 'required|date',
+            'description' => 'nullable|string|max:1000',
+        ]);
+
+        try {
+            DB::transaction(function () use ($validated) {
+                // Lock selected assets to prevent concurrent transfers
+                $assets = Asset::with('inventory')
+                    ->whereIn('id', $validated['asset_ids'])
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                // Ensure all selected assets
+                if ($assets->count() !== count($validated['asset_ids'])) {
+                    throw new \Exception('Some selected assets were not found.');
+                }
+
+                // Ensure assets are from the same source outlet
+                $sourceOutletIds = $assets->pluck('outlet_id')->unique();
+
+                if ($sourceOutletIds->count() !== 1) {
+                    throw new \Exception(
+                        'Selected assets must belong to the same source outlet.'
+                    );
+                }
+
+                $fromOutletId = $sourceOutletIds->first();
+                $toOutletId = $validated['to_outlet_id'];
+
+                // Prevent transfer to the same outlet
+                if ($fromOutletId == $toOutletId) {
+                    throw new \Exception(
+                        'Destination outlet must be different from source outlet.'
+                    );
+                }
+
+
+                foreach ($assets as $asset) {
+                    // Update current asset location
+                    $asset->update([
+                        'outlet_id' => $toOutletId,
+                    ]);
+
+                    // Create transfer history
+                    InventoryTransfer::create([
+                        'inventory_id' => $asset->inventory_id,
+                        'asset_id' => $asset->id,
+                        'from_outlet_id' => $fromOutletId,
+                        'to_outlet_id' => $toOutletId,
+                        'quantity' => 1,
+                        'transfer_date' => $validated['transfer_date'],
+                        'status' => 'Completed',
+                        'description' => $validated['description'] ?? null,
+                        'created_by' => auth()->id(),
+                    ]);
+                }
+            });
+            
+            return redirect()->route('assets.outlet', ['outlet'=> $validated['to_outlet_id']])->with('success', 'Selected assets have been transferred successfully.');
+        } catch (\Throwable $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+
+    public function destroy(InventoryTransfer $transfer)
+    {
+        try {
+            DB::transaction(function () use ($transfer) {
+                // Lock transfer yang akan di hapus
+                $transfer = InventoryTransfer::whereKey($transfer->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                
+                // Delete hanya untuk transfer asset individual
+                if (!$transfer->asset_id) {
+                    throw new \RuntimeException(
+                        'This transfer is not linked to an individual asset.'
+                    );
+                }
+                // Lock asset
+                $asset = Asset::whereKey($transfer->asset_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                
+                // Ambil transfer terakhir dari asset ini
+                $latestTransfer = InventoryTransfer::where('asset_id', $asset->id)
+                    ->orderByDesc('transfer_date')
+                    ->orderByDesc('id')
+                    ->first();
+
+                // Pastikan transfer yang akan dihapus adalah transfer terakhir
+                if (!$latestTransfer || $latestTransfer->id !== $transfer->id) {
+                    throw new \RuntimeException(
+                        'Only the latest asset transfer can be deleted. Please delete the subsequent transfer first.'
+                    );
+                }
+
+                // Pastikan lokasi asset saat  ini sama dengan tujuan transfer
+                if ($asset->outlet_id != $transfer->to_outlet_id) {
+                    throw new \RuntimeException(
+                        'Asset current location does not match the transfer destination. Delete cancelled.'
+                    );
+                }
+
+                // Kembalikan asset ke outlet sebelum transfer
+                $asset->update([
+                    'outlet_id' => $transfer->from_outlet_id,
+                ]);
+
+                // Hapus history transfer
+                $transfer->delete();
+            });
+            
+            return redirect()->back()->with('success', 'Transfer history deleted successfully. Asset location has be reverted.');
+        } catch (\RuntimeException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+            return redirect()->back()->with('error', 'Failed to delete tranfer history. Please try again.');
+        }
+    }
 }
