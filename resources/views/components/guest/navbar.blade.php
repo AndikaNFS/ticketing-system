@@ -71,21 +71,51 @@
             <svg class="w-6 h-6" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M5 7h14M5 12h14M5 17h14"/></svg>
         </button>
     </div>
-    <div class="items-center justify-between hidden w-full md:flex md:w-auto md:order-1 " id="navbar-sticky">
-      <ul class="flex flex-col p-4 md:p-0 mt-4 font-medium border border-default rounded-base text-gray-200 md:space-x-8 rtl:space-x-reverse md:flex-row md:mt-0 md:border-0 ">
-        <li>
-          <a href="{{ route('dashboard') }}" class="block py-2 px-3 text-white bg-brand rounded-sm md:bg-transparent md:text-fg-brand md:p-0" aria-current="page">Dashboard</a>
-        </li>
-        <li>
-          <a href="{{ route('tickets.index') }}" class="block py-2 px-3 text-heading rounded hover:bg-neutral-tertiary md:hover:bg-transparent md:border-0 md:hover:text-fg-brand md:p-0 md:dark:hover:bg-transparent">Ticket</a>
-        </li>
-        <li>
-          <a href="{{ route('struktur.index') }}" class="block py-2 px-3 text-heading rounded hover:bg-neutral-tertiary md:hover:bg-transparent md:border-0 md:hover:text-fg-brand md:p-0 md:dark:hover:bg-transparent">Operational Structure</a>
-        </li>
-        {{-- <li>
-          <a href="{{ route('inventory.index') }}" class="block py-2 px-3 text-heading rounded hover:bg-neutral-tertiary md:hover:bg-transparent md:border-0 md:hover:text-fg-brand md:p-0 md:dark:hover:bg-transparent">Inventory</a>
-        </li> --}}
-      </ul>
+    <div class="items-center justify-between hidden w-full md:flex md:w-auto md:order-1"
+        id="navbar-sticky">
+
+        <ul class="flex flex-col p-4 md:p-0 mt-4 font-medium border border-default rounded-base text-gray-200 md:space-x-8 rtl:space-x-reverse md:flex-row md:mt-0 md:border-0">
+
+            {{-- Superadmin & Admin --}}
+            @hasanyrole('superadmin|admin')
+
+                <li>
+                    <a href="{{ route('dashboard') }}"
+                    class="block py-2 px-3 text-white bg-brand rounded-sm md:bg-transparent md:text-fg-brand md:p-0">
+                        Dashboard
+                    </a>
+                </li>
+
+                <li>
+                    <a href="{{ route('tickets.index') }}"
+                    class="block py-2 px-3 text-heading rounded hover:bg-neutral-tertiary md:hover:bg-transparent md:border-0 md:hover:text-fg-brand md:p-0">
+                        Ticket
+                    </a>
+                </li>
+
+                <li>
+                    <a href="{{ route('struktur.index') }}"
+                    class="block py-2 px-3 text-heading rounded hover:bg-neutral-tertiary md:hover:bg-transparent md:border-0 md:hover:text-fg-brand md:p-0">
+                        Operational Structure
+                    </a>
+                </li>
+
+            @endhasanyrole
+
+
+            {{-- Inventory Menu --}}
+            @hasanyrole('superadmin|admin|inventory')
+
+                <li>
+                    <a href="{{ route('assets.index') }}"
+                    class="block py-2 px-3 text-heading rounded hover:bg-neutral-tertiary md:hover:bg-transparent md:border-0 md:hover:text-fg-brand md:p-0">
+                        Asset
+                    </a>
+                </li>
+
+            @endhasanyrole
+
+        </ul>
     </div>
   </div>
 </nav>

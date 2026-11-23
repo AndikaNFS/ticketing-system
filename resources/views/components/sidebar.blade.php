@@ -125,7 +125,7 @@
                   </li>
                   <li>
                      {{-- <a href="{{ route('inventory.index') }}" class="pl-10 flex items-center px-2 py-1.5 text-body rounded-base hover:bg-neutral-tertiary hover:text-fg-brand group">Inventory</a> --}}
-                     <a href="{{ route('inventory.index') }}"
+                     <a href="{{ route('inventories.index') }}"
                         class="flex items-center w-full p-2 transition duration-75 rounded-lg pl-11 group 
                         {{ request()->routeIs('inventory.*') ? 'text-blue-600 font-semibold' : 'text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700' }}">
                         Quantity List

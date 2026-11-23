@@ -72,7 +72,7 @@
             <textarea id="description"
                         name="description"
                       rows="3"
-                      class="w-full rounded-lg border-gray-300"
+                      class="w-full rounded-lg text-black border-gray-300"
                       placeholder="Optional transfer description"></textarea>
         </div>
 
@@ -144,26 +144,104 @@
 
     </div>
 </div>
+ @push('styles')
+        <link href="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/css/tom-select.css" rel="stylesheet">
+
+        <style>
+            /* Dropdown utama */
+            .ts-wrapper .ts-control {
+                background-color: #374151 !important;
+                color: #ffffff !important;
+                border: 1px solid #4b5563 !important;
+                border-radius: 0.5rem;
+                padding: 10px 12px;
+            }
+
+            /* Input pencarian */
+            .ts-wrapper .ts-control input {
+                color: #ffffff !important;
+            }
+
+            .ts-wrapper .ts-control input::placeholder {
+                color: #9ca3af !important;
+            }
+
+            /* Daftar pilihan */
+            .ts-dropdown {
+                background-color: #1f2937 !important;
+                color: #ffffff !important;
+                border: 1px solid #4b5563 !important;
+            }
+
+            /* Setiap pilihan outlet */
+            .ts-dropdown .option {
+                color: #e5e7eb !important;
+                padding: 10px 12px;
+            }
+
+            /* Hover pilihan */
+            .ts-dropdown .option:hover,
+            .ts-dropdown .option.active {
+                background-color: #2563eb !important;
+                color: #ffffff !important;
+            }
+
+            /* Outlet yang sedang dipilih */
+            .ts-dropdown .option.selected {
+                background-color: #1d4ed8 !important;
+                color: #ffffff !important;
+            }
+
+            /* Panah dropdown */
+            .ts-wrapper.single .ts-control:after {
+                border-color: #ffffff transparent transparent transparent !important;
+            }
+        </style>
+    @endpush
+
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/js/tom-select.complete.min.js"></script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
+    // =========================================
+    // Initialize Tom Select - Destination Outlet
+    // =========================================
+    const destinationSelect = document.getElementById('destination_outlet_id');
+
+    if (destinationSelect) {
+        new TomSelect(destinationSelect, {
+            create: false,
+            allowEmptyOption: true,
+            placeholder: 'Search outlet name...',
+            searchField: ['text'],
+            maxOptions: 1000,
+        });
+    }
+
+
+    // =========================================
+    // Confirm Transfer
+    // =========================================
     const confirmButton = document.getElementById('confirmTransferButton');
 
     confirmButton?.addEventListener('click', function () {
 
-        const destination = document.getElementById('destination_outlet_id').value;
-        const transferDate = document.getElementById('transfer_date').value;
-        const description = document.getElementById('description').value;
+        const destination = destinationSelect?.value;
+        const transferDate = document.getElementById('transfer_date')?.value;
+        const description = document.getElementById('description')?.value;
 
         // Validate destination outlet
         if (!destination) {
             alert('Please select a destination outlet.');
+            destinationSelect?.focus();
             return;
         }
 
         // Validate transfer date
         if (!transferDate) {
             alert('Please select a transfer date.');
+            document.getElementById('transfer_date')?.focus();
             return;
         }
 
@@ -184,6 +262,7 @@ document.addEventListener('DOMContentLoaded', function () {
         csrf.value = "{{ csrf_token() }}";
         form.appendChild(csrf);
 
+
         // Selected Asset IDs from Blade
         const selectedAssetIds = @json($assets->pluck('id')->values());
 
@@ -195,12 +274,14 @@ document.addEventListener('DOMContentLoaded', function () {
             form.appendChild(assetInput);
         });
 
+
         // Destination Outlet
         const destinationInput = document.createElement('input');
         destinationInput.type = 'hidden';
         destinationInput.name = 'to_outlet_id';
         destinationInput.value = destination;
         form.appendChild(destinationInput);
+
 
         // Transfer Date
         const dateInput = document.createElement('input');
@@ -209,6 +290,7 @@ document.addEventListener('DOMContentLoaded', function () {
         dateInput.value = transferDate;
         form.appendChild(dateInput);
 
+
         // Description
         const descriptionInput = document.createElement('input');
         descriptionInput.type = 'hidden';
@@ -216,10 +298,13 @@ document.addEventListener('DOMContentLoaded', function () {
         descriptionInput.value = description;
         form.appendChild(descriptionInput);
 
+
         // Submit
         document.body.appendChild(form);
         form.submit();
+
     });
+
 });
 </script>
 </x-app-layout>

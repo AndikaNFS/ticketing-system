@@ -93,7 +93,7 @@ Route::middleware('auth')->group(function () {
     
     Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index')->middleware('role:admin|admin1|superadmin|direksi');
     Route::get('/visits', [VisitController::class, 'index'])->name('visits.index')->middleware('role:admin|admin1|superadmin|direksi');
-    Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index')->middleware('role:admin|admin1|superadmin|direksi');
+    // Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index')->middleware('role:admin|inventory|admin1|superadmin|direksi');
     Route::get('/visits/{id}/detail', [VisitController::class, 'show'])->name('visits.detail')->middleware('role:admin|admin1|superadmin|direksi');
     Route::get('/ticket/{id}/detail', [TicketController::class, 'show'])->name('tickets.detail')->middleware('role:admin|admin1|superadmin|direksi');
 
@@ -288,49 +288,49 @@ Route::prefix('inventory')->middleware(['auth', 'role:superadmin|admin|admin1|in
     // Route::resource('inventories', InventoryController::class);
 
     // Route::resource('assets', AssetController::class);
-    Route::get('/assets', [AssetController::class, 'index'])->name('assets.index');
-    Route::get('/assets/outlet/{outlet}', [AssetController::class, 'outlet'])->name('assets.outlet');
-    Route::get('/assets/outlet/{outlet}/warehouse', [AssetController::class, 'warehouse'])->name('assets.warehouse');
-    Route::get('/assets/outlet/{outlet}/create', [AssetController::class, 'create'])->middleware('permission:assets.create')->name('assets.create');
+    Route::get('/assets', [AssetController::class, 'index'])->middleware('permission:asset.view')->name('assets.index');
+    Route::get('/assets/outlet/{outlet}', [AssetController::class, 'outlet'])->middleware('permission:asset.view')->name('assets.outlet');
+    Route::get('/assets/outlet/{outlet}/warehouse', [AssetController::class, 'warehouse'])->middleware('permission:asset.view')->name('assets.warehouse');
+    Route::get('/assets/outlet/{outlet}/create', [AssetController::class, 'create'])->middleware('permission:asset.create')->name('assets.create');
     Route::post('/assets/outlet/{outlet}', [AssetController::class, 'store'])->name('assets.store');
     Route::get('/assets/barcode/print', [AssetController::class, 'printBarcode'])->name('assets.barcode.print');
     Route::get('/assets/{asset}', [AssetController::class, 'show'])->name('assets.show');
-    Route::get('/assets/{asset}/edit', [AssetController::class, 'edit'])->middleware('permission:assets.edit')->name('assets.edit');
+    Route::get('/assets/{asset}/edit', [AssetController::class, 'edit'])->middleware('permission:asset.edit')->name('assets.edit');
     Route::put('/assets/{asset}', [AssetController::class, 'update'])->name('assets.update');
     Route::delete('/assets/{asset}', [AssetController::class, 'destroy'])->middleware('permission:asset.delete')->name('assets.destroy');
     Route::post('/assets/{asset}/generate-asset-number', [AssetController::class, 'generateAssetNumber'])->name('assets.generate-asset-number');
     Route::post('/assets/generate-asset-number-create', [AssetController::class, 'generateAssetNumberCreate'])->name('assets.generate-asset-number-create');
     Route::delete('/asset-transfers/{transfer}', [AssetTransferController::class, 'destroy'])->middleware('permission:transfers.delete')->name('asset-transfers.destroy');
     // Route::post('/assets/transfer-selected', [AssetTransferController::class, 'createSelected'])->name('asset-transfers.form-selected');
-    Route::post('/assets/transfer-selected/form', [AssetTransferController::class, 'formSelected'])->name('asset-transfers.form-selected');
+    Route::post('/assets/transfer-selected/form', [AssetTransferController::class, 'formSelected'])->middleware('permission:asset.transfer')->name('asset-transfers.form-selected');
     Route::post('/assets/transfer-selected/confirm', [AssetTransferController::class, 'storeSelected'])->name('asset-transfers.store-selected');
 
     // Upload Image
     Route::post('/assets/{asset}/images', [AssetImageController::class, 'store'])->name('assets.images.store');
-    Route::delete('/assets/{asset}/images/{image}', [AssetImageController::class, 'destroy'])->name('assets.images.destroy');
+    Route::delete('/assets/{asset}/images/{image}', [AssetImageController::class, 'destroy'])->middleware('permission:image.delete')->name('assets.images.destroy');
     Route::post('/assets/{outlet}/assets/import-photos', [AssetImageController::class, 'importZip'])->name('assets.images.import-zip');
     Route::post('/assets/outlets/{outlet}/assets/import-photos', [AssetImageController::class, 'importZip'])->name('assets.images.import-zip');
     Route::post('/asset-transfers/{transfer}/images', [AssetTransferImageController::class, 'store'])->name('asset-transfers.images.store');
     Route::delete('/asset-transfers/{transfer}/images/{image}', [AssetTransferImageController::class, 'destroy'])->name('asset-tranfers.images.destroy');
     Route::post('/asset-repairs/{repair}/images', [AssetRepairImageController::class, 'store'])->name('asset-repairs.images.store');
-    Route::delete('/asset-repairs/{repair}/images/{image}', [AssetRepairImageController::class, 'destroy'])->name('asset-repairs.images.destroy');
-    Route::delete('/asset-transfers/{transfer}/images/{image}', [AssetTransferImageController::class, 'destroy'])->name('asset-transfers.images.destroy');
+    Route::delete('/asset-repairs/{repair}/images/{image}', [AssetRepairImageController::class, 'destroy'])->middleware('permission:image.delete')->name('asset-repairs.images.destroy');
+    Route::delete('/asset-transfers/{transfer}/images/{image}', [AssetTransferImageController::class, 'destroy'])->middleware('permission:image.delete')->name('asset-transfers.images.destroy');
     
 
     // Export
     Route::get('/assets/{outlet}/assets/export', [AssetController::class, 'exportOutlet'])->name('assets.outlet.export');
     Route::get('/assets/{outlet}/assets/export-pdf', [AssetController::class, 'exportOutletPdf'])->name('assets.outlet.export-pdf');
-    Route::get('/assets/{asset}/transfer', [AssetTransferController::class, 'create'])->name('assets.asset-transfers.create');
+    Route::get('/assets/{asset}/transfer', [AssetTransferController::class, 'create'])->middleware('permission:transfer.edit')->name('assets.asset-transfers.create');
     Route::post('/assets/{asset}/transfer', [AssetTransferController::class, 'store'])->name('assets.asset-transfers.store');
-    Route::get('/asset-transfers', [AssetTransferController::class, 'index'])->name('assets.transfers.index');
+    Route::get('/asset-transfers', [AssetTransferController::class, 'index'])->middleware('permission:transfer.view')->name('assets.transfers.index');
     Route::get('/asset-transfers/{transfer}', [AssetTransferController::class, 'show'])->name('assets.transfers.show');
     
-    Route::get('/asset-repairs', [AssetRepairController::class, 'index'])->name('assets.repairs.index');
-    Route::get('/asset-repairs/{repair}', [AssetRepairController::class, 'show'])->name('assets.repairs.show');
+    Route::get('/asset-repairs', [AssetRepairController::class, 'index'])->middleware('permission:repair.view')->name('assets.repairs.index');
+    Route::get('/asset-repairs/{repair}', [AssetRepairController::class, 'show'])->middleware('permission:repair.detail')->name('assets.repairs.show');
     Route::put('/asset-repairs/{repair}/complete', [AssetRepairController::class, 'complete'])->name('assets.repairs.complete');
-    Route::get('/assets/{asset}/repair', [AssetRepairController::class, 'create'])->name('assets.repairs.create');
+    Route::get('/assets/{asset}/repair', [AssetRepairController::class, 'create'])->middleware('permission:repair.create')->name('assets.repairs.create');
     Route::post('/assets/{asset}/repair', [AssetRepairController::class, 'store'])->name('assets.repairs.store');
-    Route::get('/asset-repair/{repair}/edit', [AssetRepairController::class, 'edit'])->name('assets.repairs.edit');
+    Route::get('/asset-repair/{repair}/edit', [AssetRepairController::class, 'edit'])->middleware('permission:repair.edit')->name('assets.repairs.edit');
     Route::put('/asset-repair/{repair}', [AssetRepairController::class, 'update'])->name('assets.repairs.update');
 
 });

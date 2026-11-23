@@ -59,16 +59,17 @@ class AssetTransferController extends Controller
 
     }
 
-    public function create(Asset $asset)
+    public function create(Asset $asset, Request $request)
     {
-        // $asset->load([
-        //     'inventory.category',
-        //     'outlet',
-        // ]);
+        $query = InventoryTransfer::with([
+            'inventory.category',
+            'toOutlet',
+        ]);
 
-        // $outlets = Outlet::where('id', '!=', $asset->outlet_id)
-        //     ->orderBy('name')
-        //     ->get();
+        // Filter by source outlet
+        if ($request->filled('to_outlet_id')) {
+            $query->where('to_outlet_id', $request->to_outlet_id);
+        }
 
         if (in_array($asset->status, ['Repair', 'Lost', 'Disposed'], true)) {
             return redirect()->route('assets.show', $asset)->with(
@@ -77,12 +78,16 @@ class AssetTransferController extends Controller
             );
         }
 
-        $asset->load(['inventory.category', 'outlet']);
+        // $asset->load(['inventory.category', 'outlet']);
 
-        $outlets = Outlet::where('id', '!=', $asset->outlet_id)
+        // $outlets = Outlet::where('id', '!=', $asset->outlet_id)
+        //     ->orderBy('name')
+        //     ->get();
+        $outlets = Outlet::whereNotIn('id', [22])
+            ->where('id', '!=', $asset->outlet_id)
             ->orderBy('name')
             ->get();
-        
+        // $outlets   = Outlet::whereNotIn('id', [22])->orderBy('name')->get();
         return view('inventory.assets.asset-transfers.create', compact('asset', 'outlets'));
     }
 
@@ -192,7 +197,8 @@ class AssetTransferController extends Controller
         $sourceOutlet = Outlet::findOrFail($outletIds->first());
 
         // Outlet tujuan (exclude outlet asal)
-        $outlets = Outlet::where('id', '!=', $sourceOutlet->id)
+        $outlets = Outlet::whereNotIn('id', [22])
+            ->where('id', '!=', $sourceOutlet->id)
             ->orderBy('name')
             ->get();
 

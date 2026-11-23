@@ -27,7 +27,7 @@ class AuthenticatedSessionController extends Controller
             } elseif ($user->hasRole(['building','building-user','maintenance','maintenance1'])) {
                 return redirect()->route('building.tickets.index');
             } elseif ($user->hasRole(['inventory', 'superadmin', 'admin', 'admin1', 'direksi'])) {
-                return redirect()->route('inventory.index');
+                return redirect()->route('inventories.index');
             } elseif ($user->hasRole(['user'])) {
                 return redirect()->route('welcome');
             } else {
@@ -69,7 +69,7 @@ class AuthenticatedSessionController extends Controller
         } elseif ($user->hasRole('building', 'building-user', 'maintenance', 'maintenance1')) {
             return redirect()->route('building.tickets.index');
         } elseif ($user->hasRole('inventory')) {
-            return redirect()->route('inventory.index');
+            return redirect()->route('inventories.index');
         } elseif ($user->hasRole('user')) {
             return redirect()->route('welcome');
         } else {
