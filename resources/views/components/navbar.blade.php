@@ -17,7 +17,12 @@
       </div>
       <div class="flex items-center">
           <div class="flex items-center ms-3">
+            
+            {{-- Notifications --}}
+            @include('notifications.dropdown')
+
             <div class=" flex place-content-center w-11">
+              
               <button type="button" class="flex text-sm  " aria-expanded="false" data-dropdown-toggle="dropdown-user">
                 <span class="sr-only">Open user menu</span>
                 {{-- <img class="w-8 h-8 rounded-full" src="https://flowbite.com/docs/images/people/profile-picture-5.jpg" alt="user photo"> --}}

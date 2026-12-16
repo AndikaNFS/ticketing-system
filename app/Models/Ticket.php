@@ -55,9 +55,55 @@ class Ticket extends Model
 
     public function scopeFilterStatus($query, $status)
     {
-        if ($status && in_array($status, ['Open', 'InProgress', 'Done', 'Cancel'])) {
+        if ($status && in_array($status, ['Open', 'InProgress', 'Pending', 'Done', 'Cancel'])) {
             return $query->where('status', $status);
         }
         return $query;
     }
+
+    public function completionApprovals()
+    {
+        return $this->hasMany(CompletionApproval::class)->orderByDesc('submitted_at')->orderByDesc('id');
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return $this->status === 'Pending';
+    }
+
+    public function requiresCompletionApproval(): bool
+    {
+        return $this->visits()->exists() || $this->completionApprovals()->exists();
+    }
+
+    public function latestCompletionApproval()
+    {
+        return $this->hasOne(CompletionApproval::class)
+            ->latestOfMany('submitted_at');
+    }
+
+    public function hasLinkedVisits(): bool
+    {
+        return $this->visits()->exists();
+    }
+
+    public function hasPendingCompletionApproval(): bool
+    {
+        return $this->completionApprovals()
+            ->where(
+                'status',
+                CompletionApproval::STATUS_PENDING
+            )
+            ->exists();
+    }
+
+    public function canSubmitStandaloneCompletion(): bool
+    {
+        return $this->status === 'InProgress'
+
+            && !$this->hasLinkedVisits()
+
+            && !$this->hasPendingCompletionApproval();
+    }
+    
 }

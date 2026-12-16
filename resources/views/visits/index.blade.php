@@ -1,12 +1,6 @@
 
 
 <x-app-layout>
-    {{-- <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Ticketing') }}
-        </h2>
-    </x-slot> --}}
-    
 
     <div class="">
         <div class="text-center w-full ">
@@ -17,10 +11,8 @@
         
         <div class="container mx-auto px-4 py-6">
                 <div class="">
-                    {{-- <div class="flex justify-between place-items-center bg-gray-700 border border-gray-600 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-black dark:focus:ring-blue-500 dark:focus:border-blue-500"> --}}
                     <div class="flex flex-wrap sm:flex-nowrap gap-3 justify-between items-center bg-gray-700 border border-gray-600 text-gray-900 text-sm rounded-lg w-full p-2 dark:bg-gray-700 dark:border-gray-600 dark:text-black">
-                        {{-- <div class="flex "> --}}
-                           <form class="w-full sm:w-auto flex items-center gap-2" method="GET" action="{{ route('visits.index') }}">   
+                        <form class="w-full sm:w-auto flex items-center gap-2" method="GET" action="{{ route('visits.index') }}">   
                                 <div class="relative w-full">
                                 <div class="absolute inset-y-0 start-0 flex items-center ps-3 pointer-events-none">
                                     <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 18 20">
@@ -47,7 +39,6 @@
                                     </button>
                                 </div>
                                 <!-- Modal toggle -->
-                                {{-- <div class="flex text-white w-full sm:w-auto bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"> --}}
                                 <button data-modal-target="default-modal" data-modal-toggle="default-modal" class="block text-white w-full sm:w-auto font-medium rounded-full text-sm px-5 py-2.5 text-center" type="button">
                                     <svg class="w-6 h-6 text-white dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24">
                                         <path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M18.796 4H5.204a1 1 0 0 0-.753 1.659l5.302 6.058a1 1 0 0 1 .247.659v4.874a.5.5 0 0 0 .2.4l3 2.25a.5.5 0 0 0 .8-.4v-7.124a1 1 0 0 1 .247-.659l5.302-6.059c.566-.646.106-1.658-.753-1.658Z"/>
@@ -63,7 +54,6 @@
                                     </button>
                                 @endif
                                 <!-- Main modal -->
-                                {{-- <div class="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full"> --}}
                                     <div id="add-modal" tabindex="-1" aria-hidden="true" class="hidden overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 justify-center items-center w-full md:inset-0 h-[calc(100%-1rem)] max-h-full">
                                     
                                         @include('visits.create')
@@ -86,7 +76,6 @@
                                                 </button>
                                             </div>
                                             <!-- Modal body -->
-                                            {{-- <h4 class="text-lg font-semibold mb-2">Filter Data Tiket</h4> --}}
                                             <div class="flex justify-center">
                                                 <form method="GET" action="{{ route('visits.index') }}" class="flex-wrap gap-5 justify-center items-end mb-6 mt-5">
             
@@ -95,19 +84,17 @@
                                                             <label for="first_name" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Status</label>
                                                             
                                                             <select name="status" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
-                                                                    <option value=""> Select Status </option>
-                                                                    <option value="Open" {{ request('status') == 'Open' ? 'selected' : '' }}>Open</option>
-                                                                    <option value="InProgress" {{ request('status') == 'InProgress' ? 'selected' : '' }}>InProgress</option>
-                                                                    <option value="Reschedule" {{ request('status') == 'Reschedule' ? 'selected' : '' }}>Reschedule</option>
-                                                                    <option value="Cancelled" {{ request('status') == 'Cancelled' ? 'selected' : '' }}>Cancelled</option>
-                                                                    <option value="Finished" {{ request('status') == 'Finished' ? 'selected' : '' }}>Finished</option>
+                                                                <option value=""> Select Status </option>
+                                                                @foreach (['Open', 'InProgress', 'Pending', 'Reschedule', 'Cancelled', 'Finished'] as $status)
+                                                                    <option value="{{ $status}}" @selected(request('status') === $status)>
+                                                                        {{ $status}}
+                                                                    </option>
+                                                                @endforeach
                                                             </select>
             
                                                         </div>
                                                         <div>
                                                             <label for="problem" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Outlet</label>
-                                                            {{-- <input value="{{ $ticket->outlet }}" type="text"  name="outlet" id="outlet" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder=" " required /> --}}
-                                                            {{-- <input value="{{ $ticket->outlet }}" type="hidden" name="outlet" id="outlet" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder=" " required /> --}}
                                                             <select id="outlet_id" name="outlet_id" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                                                                 <option value="" >Select Outlet</option>
                                                                 @foreach($outlets as $outlet)
@@ -119,13 +106,11 @@
                                                         </div>
                                                         <div>
                                                             <label for="" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Start Date</label>
-                                                            {{-- <input value="{{ $ticket->outlet }}" type="text" name="outlet" id="outlet" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder=" " required /> --}}
                                                             <input type="date" name="start" value="{{ request('start') }}" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
             
                                                         </div>  
                                                         <div>
                                                             <label for="" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Finish Date</label>
-                                                            {{-- <input type="tel" id="phone" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder="123-45-678" pattern="[0-9]{3}-[0-9]{2}-[0-9]{3}" required /> --}}
                                                             <input type="date" name="end" value="{{ request('end') }}" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
                                                         </div>
                                                     </div>
@@ -133,7 +118,6 @@
                                                     <span class=" border-b rounded-t dark:border-gray-600 border-gray-200"></span>
                                                     <div class="flex items-center pt-5 mt-5 border-t border-gray-200 rounded-b dark:border-gray-600">
                                                         <button data-modal-hide="default-modal" type="submit" class="text-white bg-blue-700 w-full hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">Submit</button>
-                                                        {{-- <button data-modal-hide="default-modal" type="button" class="py-2.5 px-5 ms-3 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700">Decline</button> --}}
                                                     </div>
                                                 </form>
             
@@ -145,9 +129,6 @@
                             </div>
                         
                     </div>
-                {{-- <h1 class="text-2xl text-center text-gray-800 dark:text-gray-50 font-bold mb-4">Visit List</h1> --}}
-            
-                {{-- <a href="{{ route('visits.create') }}" class="mb-4 inline-block bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded">+ Tambah Kunjungan</a> --}}
                 <div class="flex place-content-between">
                     @if (auth()->user()->hasRole('admin|admin1|superadmin'))
 
@@ -174,17 +155,13 @@
                     <table class="min-w-full bg-white border border-gray-200 rounded-lg ">
                         <thead class="bg-gray-100 dark:bg-gray-600 uppercase sticky top-0 z-10 text-left text-sm font-semibold text-gray-600">
                             <tr class="text-black dark:text-gray-200">
-                                {{-- <th class="px-4 py-3">#</th> --}}
                                 <th class="px-4 py-3 ">IT Name</th>
                                 <th class="px-4 py-3">Visit Date</th>
                                 <th class="px-4 py-3">Outlet</th>
                                 <th class="px-4 py-3">Ticket</th>
                                 <th class="px-4 py-3">Job Desk</th>
                                 <th class="px-4 py-3">Status</th>
-                                {{-- @if (auth()->user()->hasRole('admin|admin1|superadmin')) --}}
-                                
-                                    <th class="px-4 py-3">Action</th>
-                                {{-- @endif --}}
+                                <th class="px-4 py-3">Action</th>
                             </tr>
                         </thead>
                         <tbody class="text-sm text-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
@@ -219,19 +196,38 @@
                                         @endif --}}
                                     </td>
                                     <td class="px-4 py-6">
-                                       <span class=" px-2 py-1 rounded text-white
-                                     {{ 
-                                        $visit->status == 'Open' ? 'bg-blue-500' : 
-                                        ($visit->status == 'Finished' ? 'bg-green-500' : 
-                                        ($visit->status == 'Reschedule' ? 'bg-orange-500' : 
-                                        ($visit->status == 'InProgress' ? 'bg-yellow-500' : 'bg-red-500'))) }}">
-                                     {{ $visit->status }}
-                                </span>
+                                        @php
+                                            $statusClass = match ($visit->status) {
+                                                'Open' => 'bg-blue-500',
+                                                'InProgress' => 'bg-yellow-500',
+                                                'Pending' => 'bg-purple-500',
+                                                'Reschedule' => 'bg-orange-500',
+                                                'Finished' => 'bg-green-500',
+                                                'Cancelled' => 'bg-red-500',
+                                                default => 'bg-gray-500',
+                                            };
+                                        @endphp
+                                        <span class=" px-2 py-1 rounded text-white whitespace-nowrap {{ $statusClass }}">
+                                            {{ $visit->status }}
+                                        </span>
+
+                                        @if ($visit->status === 'Pending')
+                                            <div class="mt-2 text-xs text-purple-600 dark:text-purple-400">
+                                                Waiting for Approval
+                                            </div>
+                                        @endif
                                     </td>
                                      {{-- @if (auth()->user()->hasRole('admin|admin1|superadmin')) --}}
 
                                     <td class="px-4 py-2 text-right">
                                         <div class="flex space-x-2">
+                                            {{-- @hasanyrole('admin|admin1|superadmin')
+                                                @can('edit visit')
+                                                    @if ($visit->status === 'InProgress')
+                                                        <a href="{{ route('visits.edit', $visit->id) }}" class="inline-flex items-center gap-1 px-3 py-1.5 text-cs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 whitespace-nowrap"> Submit Completion</a>
+                                                    @endif
+                                                @endcan
+                                            @endhasanyrole --}}
                                             @can('edit visit')
                                             {{-- @if (auth()->user()->hasRole('admin|admin1|superadmin')) --}}
                                             <a href="{{ route('visits.edit', $visit->id) }}" class="hover:text-blue-400">Edit</a>

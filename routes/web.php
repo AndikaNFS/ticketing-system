@@ -28,7 +28,9 @@ use App\Http\Controllers\UserRoleController;
 use App\Http\Controllers\VisitBuildingController;
 use App\Http\Controllers\VisitController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CompletionApprovalController;
 use App\Http\Controllers\InventoryExcelController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\WhatsappController;
 use App\Models\Asset;
 use App\Models\AssetImage;
@@ -81,7 +83,21 @@ Route::middleware('guest')->group(function () {
 
 });
 
+// APPROVAL
+Route::middleware(['auth', 'role:admin1|superadmin', 'permission:review completion,web',])->prefix('completion-approvals')->name('completion-approvals.')->group(function () {
+    Route::get('/', [CompletionApprovalController::class, 'index'])->name('index');
+    Route::get('/{approval}', [CompletionApprovalController::class, 'show'])->name('show');
+    Route::post('/{approval}/approve', [CompletionApprovalController::class, 'approve'])->name('approve');
+    Route::post('/{approval}/reject', [CompletionApprovalController::class, 'reject'])->name('reject');
+    
 
+});
+Route::middleware(['auth'])->prefix('notifications')->name('notifications.')->group(function () {
+    Route::get('/', [NotificationController::class, 'index'])->name('index');
+    Route::get('/latest', [NotificationController::class, 'latest'])->name('latest');
+    Route::post('/read-all', [NotificationController::class, 'markAllAsRead'])->name('read-all');
+    Route::post('/{id}/open', [NotificationController::class, 'open'])->whereUuid('id')->name('open');
+});
 
 Route::middleware('auth')->group(function () {
    
@@ -89,7 +105,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     
     Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index')->middleware('role:admin|admin1|superadmin|direksi');
     Route::get('/visits', [VisitController::class, 'index'])->name('visits.index')->middleware('role:admin|admin1|superadmin|direksi');
@@ -109,7 +125,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/visits/{id}/edit', [VisitController::class, 'edit'])->name('visits.edit');
         Route::put('/visits/{id}', [VisitController::class, 'update'])->name('visits.update');
         Route::delete('/visits/images/{id}', [VisitController::class, 'destroyImage'])->name('visits.images.destroy');
-        
+
+        Route::post('/visits/{visit}/submit-completion', [CompletionApprovalController::class, 'submit'])->name('visits.submit-completion');
+        // Route::post('/visits/{visits}/submit-completion', [CompletionApprovalController::class, 'submit'])
+
         Route::get('/inventory/create', [InventoryController::class, 'create'])->name('inventory.create');
         Route::post('/inventory/store', [InventoryController::class, 'store'])->name('inventory.store');
         Route::get('/inventory/{id}/edit', [InventoryController::class, 'edit'])->name('inventory.edit');
@@ -320,7 +339,7 @@ Route::prefix('inventory')->middleware(['auth', 'role:superadmin|admin|admin1|in
     // Export
     Route::get('/assets/{outlet}/assets/export', [AssetController::class, 'exportOutlet'])->name('assets.outlet.export');
     Route::get('/assets/{outlet}/assets/export-pdf', [AssetController::class, 'exportOutletPdf'])->name('assets.outlet.export-pdf');
-    Route::get('/assets/{asset}/transfer', [AssetTransferController::class, 'create'])->middleware('permission:transfer.edit')->name('assets.asset-transfers.create');
+    Route::get('/assets/{asset}/transfer', [AssetTransferController::class, 'create'])->middleware('permission:transfer.create')->name('assets.asset-transfers.create');
     Route::post('/assets/{asset}/transfer', [AssetTransferController::class, 'store'])->name('assets.asset-transfers.store');
     Route::get('/asset-transfers', [AssetTransferController::class, 'index'])->middleware('permission:transfer.view')->name('assets.transfers.index');
     Route::get('/asset-transfers/{transfer}', [AssetTransferController::class, 'show'])->name('assets.transfers.show');

@@ -37,6 +37,34 @@ class User extends Authenticatable
         return $this->role === 'superadmin';
     }
 
+    public function canSubmitCompletionRequest(): bool
+    {
+        return $this->hasAnyRole([
+            'admin',
+            'admin1',
+            'superadmin',
+        ])
+
+        && $this->checkPermissionTo(
+            'submit completion',
+            'web'
+        );
+    }
+
+    public function canReviewCompletionApproval(): bool
+    {
+        return $this->hasAnyRole([
+            'admin1',
+            'superadmin',
+            'web'
+        ])
+
+        && $this->checkPermissionTo(
+            'review completion',
+            'web'
+        );
+    }
+
     /**
      * The attributes that should be hidden for serialization.
      *

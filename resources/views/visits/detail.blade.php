@@ -24,7 +24,11 @@
     
 @foreach ($visits as $detail)
 <div class="max-w-xl mx-auto p-3">
+    @php
+        $latestApproval = $detail->latestCompletionApproval;
+    @endphp
 
+    {{-- Approvals --}}
     <div class="mb-6">
         <label for="email" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Ticketing ID</label>
         @if (!empty($detail->ticket->ticketing))
@@ -122,6 +126,144 @@
         </p>
 
     </div>
+
+    @if ($latestApproval)
+     @php
+         $approvalClass = match ($latestApproval->status) {
+            'Pending' => 'bg-purple-500',
+            'Approved' => 'bg-green-500',
+            'Rejected' => 'bg-red-500',
+            default => 'bg-gray-500',
+         };
+     @endphp
+
+    <div class="mb-6 p-4 border border-gray-200 rounded-lg bg-gray-50 dark:bg-gray-800 dark:border-gray-700">
+        {{-- Header --}}
+        <div class="flex justify-between items-center mb-4">
+
+            <h3 class="font-semibold text-gray-900 dark:text-white">
+                Completion Approval
+            </h3>
+
+            <span class="px-2 py-1 rounded text-white text-xs
+                            {{ $approvalClass }}">
+                {{ $latestApproval->status }}
+            </span>
+
+        </div>
+
+        {{-- Approval Information --}}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+
+            <div>
+                <p class="text-gray-500 dark:text-gray-400">
+                    Submitted By
+                </p>
+
+                <p class="font-medium text-gray-900 dark:text-white">
+                    {{ $latestApproval->submitter?->name ?? '-' }}
+                </p>
+            </div>
+
+            <div>
+                <p class="text-gray-500 dark:text-gray-400">
+                    Submitted At
+                </p>
+
+                <p class="font-medium text-gray-900 dark:text-white">
+                    {{ $latestApproval->submitted_at?->format('d M Y H:i') ?? '-' }}
+                </p>
+            </div>
+
+            <div>
+                <p class="text-gray-500 dark:text-gray-400">
+                    Reviewed By
+                </p>
+
+                <p class="font-medium text-gray-900 dark:text-white">
+                    {{ $latestApproval->reviewer?->name ?? '-' }}
+                </p>
+            </div>
+
+            <div>
+                <p class="text-gray-500 dark:text-gray-400">
+                    Reviewed At
+                </p>
+
+                <p class="font-medium text-gray-900 dark:text-white">
+                    {{ $latestApproval->reviewed_at?->format('d M Y H:i') ?? '-' }}
+                </p>
+            </div>
+        </div>
+        {{-- Completion Notes --}}
+        @if ($latestApproval->completion_notes)
+
+            <div class="mt-4 pt-4 border-t
+                        dark:border-gray-700">
+
+                <p class="text-sm font-medium
+                          text-gray-900 dark:text-white">
+                    Completion Notes
+                </p>
+
+                <p class="mt-1 text-sm text-gray-600
+                          dark:text-gray-300
+                          whitespace-pre-line break-words">
+                    {{ $latestApproval->completion_notes }}
+                </p>
+
+            </div>
+
+        @endif
+
+        {{-- Pending --}}
+        @if ($latestApproval->status === 'Pending')
+
+            <div class="mt-4 p-3 rounded-lg text-sm
+                        bg-purple-100 text-purple-800
+                        dark:bg-gray-700 dark:text-purple-300">
+
+                Waiting for approval from an approver.
+
+            </div>
+
+        @endif
+
+        {{-- Approved --}}
+        @if ($latestApproval->status === 'Approved')
+
+            <div class="mt-4 p-3 rounded-lg text-sm
+                        bg-green-50 text-green-800
+                        dark:bg-gray-700 dark:text-green-400">
+
+                Completion has been approved.
+
+            </div>
+
+        @endif
+
+        {{-- Rejected --}}
+        @if ($latestApproval->status === 'Rejected')
+
+            <div class="mt-4 p-3 rounded-lg text-sm
+                        bg-red-50 text-red-800
+                        dark:bg-gray-700 dark:text-red-400">
+
+                <p class="font-semibold">
+                    Rejection Reason
+                </p>
+
+                <p class="mt-1 whitespace-pre-line break-words">
+                    {{ $latestApproval->rejection_reason ?? '-' }}
+                </p>
+
+            </div>
+
+        @endif
+
+    </div>
+        
+    @endif
     
     <label for="" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Media</label>
 
@@ -144,6 +286,9 @@
                 </div>
             @endforeach
         </div>
+
+    @include('completion-approvals.history', ['approvalHistory' => $detail->completionApprovals])
+
     
         {{-- Modal --}}
         <div x-show="open" x-transition class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50">

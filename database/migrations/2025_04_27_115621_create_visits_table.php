@@ -18,6 +18,11 @@ return new class extends Migration
             $table->foreignId('outlet_id')->constrained()->onDelete('cascade');
             $table->foreignId('ticket_id')->nullable()->constrained()->onDelete('cascade');
             $table->string('description')->nullable();
+
+            $table->unsignedBigInteger('employee_id')->nullable()->after('pic');
+            $table->foreign('employee_id')->references('id')->on('employees')->onDelete('set null');
+            $table->string('status')->nullable();
+
             $table->timestamps();
         });
     }

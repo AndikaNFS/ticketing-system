@@ -3,18 +3,26 @@
 namespace App\Http\Controllers;
 
 use App\Exports\VisitExport;
+use App\Models\CompletionApproval;
 use App\Models\Employee;
 use App\Models\Image;
 use App\Models\ImageVisit;
 use App\Models\Outlet;
 use App\Models\Ticket;
+use App\Models\User;
 use App\Models\Visit;
+use App\Notifications\CompletionApprovalNotification;
+use App\Services\TicketCompletionService;
 use App\Services\WhatsappService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 
 class VisitController extends Controller
@@ -86,12 +94,6 @@ class VisitController extends Controller
     }
     // Ambil data terakhir setelah semua filter
     $visits = $visits->orderBy('tanggal_visit', 'desc')->paginate(10)->withQueryString();
-    // $tickets = $tickets->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
-
-
-    // Data tambahan untuk filter dropdown
-    // $outlets = Outlet::where('id', '!=', 22)->get();
-    // $outlets = Outlet::whereNotIn('id', [22, 23, 24])->orderBy('name')->get();
     $outlets = Outlet::whereNotIn('id', [22, 40, 41])->orderBy('name')->get();
     
     // $employees = Employee::all();
@@ -99,9 +101,6 @@ class VisitController extends Controller
                 ->where('name', '!=', 'All')
                 ->orderBy('name')
                 ->get();
-    // $employees = Employee::where('is_active', true)->get();
-
-
 
         return view('visits.index', compact('visits', 'search', 'outlets', 'employees', 'search', 'startDate', 'endDate', 'outlet_id', 'tickets'));
     }
@@ -130,24 +129,44 @@ class VisitController extends Controller
     {
         $request->validate([
             'pic' => 'nullable|string|max:255',
-            'employee_id' => 'required|string|max:255',
-            'tanggal_visit' => 'required|string|max:255',
-            'outlet_id' => 'required|string|max:255',
-            'ticket_id' => 'nullable|string|max:255',
+            'employee_id' => 'required|exists:employees,id',
+            'tanggal_visit' => 'required|date',
+            'outlet_id' => 'required|exists:outlets,id',
+            'ticket_id' => 'nullable|exists:tickets,id',
             'description' => 'nullable|string|max:255',
-            'status' => 'required|in:Cancelled,Finished,Reschedule,InProgress,Open',
+            'status' => 'required|in:Open',
             // 'images.*' => 'file|mimes:jpg,jpeg,png|max:2048',
         ]);
 
-        $visit = Visit::create([
-            'pic' => $request->pic,
-            'employee_id' => $request->employee_id,
-            'tanggal_visit' => $request->tanggal_visit,
-            'outlet_id' => $request->outlet_id,
-            'ticket_id' => $request->ticket_id,
-            'description' => $request->description,
-            'status' => $request->status,
-        ]);
+        $visit = DB::transaction(function () use ($request) {
+
+            if ($request->filled('ticket_id')) {
+
+                $ticket = Ticket::query()
+                    ->lockForUpdate()
+                    ->findOrFail($request->ticket_id);
+
+                if (in_array($ticket->status, [
+                    'Pending',
+                    'Done',
+                    'Cancel',
+                ])) {
+                    throw ValidationException::withMessages([
+                        'ticket_id' => 'Cannot create a visit for a pending or closed ticket.',
+                    ]);
+                }
+            }
+
+            return Visit::create([
+                'pic' => $request->pic,
+                'employee_id' => $request->employee_id,
+                'tanggal_visit' => $request->tanggal_visit,
+                'outlet_id' => $request->outlet_id,
+                'ticket_id' => $request->ticket_id,
+                'description' => $request->description,
+                'status' => 'Open',
+            ]);
+        });
 
         $employee = Employee::find($visit->employee_id);
         // $outlet = Outlet::find($visit->outlet_id);
@@ -168,22 +187,6 @@ class VisitController extends Controller
         ";
 
         WhatsappService::send($employee->phone_number, $message);
-
-        
-
-        // if ($request->hasFile('images')) {
-        //     foreach ($request->file('images') as $file) {
-        //         $path =$file->store('visit_images', 'public');
-                // Image::create([
-                //     'ticket_id' => $ticket->id,
-                //     'path' => $path,
-                // ]);
-        //         $visit->images()->create([
-        //             'path' => $path,
-        //         ]);
-        //     }
-        // }
-
         return redirect()->route('visits.index')->with('success', 'Data berhasil di simpan');
     }
 
@@ -192,7 +195,18 @@ class VisitController extends Controller
      */
     public function show($id)
     {
-        $visits = Visit::where('id', $id)->get();
+        // $visits = Visit::where('id', $id)->get();
+        $visits = Visit::with([
+            'ticket', 'outlet', 'employee', 'images',
+            'latestCompletionApproval.submitter',
+            'latestCompletionApproval.reviewer',
+
+            'completionApprovals.submitter',
+            'completionApprovals.reviewer',
+            'completionApprovals.ticket',
+        ])
+        ->where('id', $id)
+        ->get();
 
         return view('visits.detail', compact('visits'));
     }
@@ -202,7 +216,11 @@ class VisitController extends Controller
      */
     public function edit($id)
     {
-        $visits = Visit::findOrFail($id);
+        // $visits = Visit::findOrFail($id);
+        $visits = Visit::with([
+            'latestCompletionApproval.submitter',
+            'latestCompletionApproval.reviewer',
+        ])->findOrFail($id);
         // $outlets = Outlet::whereNotIn('id', [22, 23, 24])->orderBy('name')->get();
         $outlets = Outlet::whereNotIn('id', [22, 40, 41])->orderBy('name')->get();
         $employees = Employee::active()->get();
@@ -224,58 +242,323 @@ class VisitController extends Controller
      */
     public function update(Request $request, Visit $visit, $id)
     {
-        $request->validate([
+        $validated = $request->validate([
             'pic' => 'nullable|string|max:255',
             'employee_id' => 'required|exists:employees,id',
             'tanggal_visit' => 'required|date',
             'outlet_id' => 'required|exists:outlets,id',
             'ticket_id' => 'nullable|exists:tickets,id',
             'description' => 'nullable|string|max:255',
-            'status' => 'required|in:Cancelled,Finished,Reschedule,InProgress,Open',
-            'images.*' => 'nullable|file|mimes:jpg,jpeg,png|max:20480',
+            'status' => 'required|in:Open,InProgress,Reschedule,Cancelled',
 
-        ]);
-    
-        $visit = Visit::findOrFail($id);
-        $visit->update([
-            'pic' => $request->pic,
-            'employee_id' => $request->employee_id,
-            'tanggal_visit' => $request->tanggal_visit,
-            'outlet_id' => $request->outlet_id,
-            'ticket_id' => $request->ticket_id,
-            'description' => $request->description,
-            'status' => $request->status,
+            'images' => 'nullable|array',
+            'images.*' => 'nullable|file|mimes:jpg,jpeg,png,mp4|max:20480',
+
+            'action' => 'nullable|in:save,submit_completion',
+            'completion_notes' => 'nullable|string|max:5000',
         ]);
 
-        if ($request->hasFile('images')) {
-            foreach ($request->file('images') as $file) {
-                $path = $file->store('images/visit', 'public');
-                $visit->images()->create(['path' => $path]);
+        $submitCompletion =
+            ($validated['action'] ?? 'save') === 'submit_completion';
+
+        $storedPaths = [];
+
+        try {
+
+            $visit = DB::transaction(function () use (
+                $request,
+                $validated,
+                $submitCompletion,
+                $id,
+                &$storedPaths
+            ) {
+
+                $visit = Visit::query()
+                    ->lockForUpdate()
+                    ->findOrFail($id);
+
+                // Kunci Visit ketika Pending atau sudah Finished
+                if (in_array($visit->status, ['Pending', 'Finished'])) {
+                    throw ValidationException::withMessages([
+                        'status' => 'This visit is locked.',
+                    ]);
+                }
+
+                // Validasi hak akses status
+                if (
+                    in_array($validated['status'], ['Cancelled', 'Reschedule'])
+                    && !$request->user()->hasAnyRole(['admin1', 'superadmin'])
+                ) {
+                    throw ValidationException::withMessages([
+                        'status' => 'You are not allowed to select this status.',
+                    ]);
+                }
+
+                $ticket = null;
+
+                // Lock ticket lama dan ticket yang dipilih secara berurutan
+                $ticketIds = collect([
+                    $visit->ticket_id,
+                    $validated['ticket_id'] ?? null,
+                ])->filter()->unique()->sort()->values();
+
+                $tickets = Ticket::query()
+                    ->whereIn('id', $ticketIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($tickets as $linkedTicket) {
+                    if ($linkedTicket->status === 'Pending') {
+                        throw ValidationException::withMessages([
+                            'ticket_id' => 'The linked ticket is waiting for approval.',
+                        ]);
+                    }
+                }
+
+                if (!empty($validated['ticket_id'])) {
+                    $ticket = $tickets->get($validated['ticket_id']);
+
+                    if (!$ticket) {
+                        throw ValidationException::withMessages([
+                            'ticket_id' => 'The selected ticket no longer exists.',
+                        ]);
+                    }
+                }
+
+                // Validasi khusus Submit Completion
+                if ($submitCompletion) {
+
+                    if (
+                        $visit->status !== 'InProgress'
+                        || $validated['status'] !== 'InProgress'
+                    ) {
+                        throw ValidationException::withMessages([
+                            'completion' => 'Only InProgress visits can be submitted.',
+                        ]);
+                    }
+
+                    if (
+                        CompletionApproval::where('visit_id', $visit->id)
+                            ->where('status', 'Pending')
+                            ->exists()
+                    ) {
+                        throw ValidationException::withMessages([
+                            'completion' => 'This visit already has a pending approval.',
+                        ]);
+                    }
+
+                    if ($ticket) {
+
+                        if ($ticket->status !== 'InProgress') {
+                            throw ValidationException::withMessages([
+                                'ticket_id' => 'The linked ticket must be InProgress.',
+                            ]);
+                        }
+
+                        if (
+                            CompletionApproval::where('ticket_id', $ticket->id)
+                                ->where('status', 'Pending')
+                                ->exists()
+                        ) {
+                            throw ValidationException::withMessages([
+                                'completion' => 'The ticket already has a pending approval.',
+                            ]);
+                        }
+                    }
+                }
+
+                $previousVisitStatus = $visit->status;
+
+                if (
+                    $ticket && in_array($ticket->status, [
+                        'Done', 'Cancel',
+                    ], true)
+                ) {
+                    throw ValidationException::withMessages([
+                        'ticket_id' =>
+                            'This visit cannot be edited because its linked ticket is closed.',
+                    ]);
+                }
+
+                // Simpan seluruh perubahan Visit
+                $visit->update([
+                    'pic' => $validated['pic'] ?? $visit->pic,
+                    'employee_id' => $validated['employee_id'],
+                    'tanggal_visit' => $validated['tanggal_visit'],
+                    'outlet_id' => $validated['outlet_id'],
+                    'ticket_id' => $validated['ticket_id'] ?? null,
+                    'description' => $validated['description'] ?? null,
+                    'status' => $validated['status'],
+                ]);
+
+                // Simpan dokumentasi
+                if ($request->hasFile('images')) {
+
+                    foreach ($request->file('images') as $file) {
+
+                        $path = $file->store('images/visit', 'public');
+
+                        if (!$path) {
+                            throw new \RuntimeException(
+                                'Failed to store visit documentation.'
+                            );
+                        }
+
+                        $storedPaths[] = $path;
+
+                        $visit->images()->create([
+                            'path' => $path,
+                        ]);
+                    }
+                }
+
+                
+
+                // Proses approval hanya saat Submit Completion
+                if ($submitCompletion) {
+
+                    abort_unless(
+                        $request->user()->canSubmitCompletionRequest(),
+                        403,
+                        'You are not authorized to submit completion requests.'
+                    );
+
+                    $approval = CompletionApproval::create([
+                        'visit_id' => $visit->id,
+                        'ticket_id' => $ticket?->id,
+                        'submitted_by' => $request->user()->id,
+                        'submitted_at' => now(),
+                        'status' => 'Pending',
+                        'completion_notes' =>
+                            $validated['completion_notes'] ?? null,
+                    ]);
+
+                    // Update status Visit
+                    $visit->update([
+                        'status' => 'Pending',
+                    ]);
+
+                    // Update status Ticket
+                    if ($ticket) {
+                        $ticket->update([
+                            'status' => 'Pending',
+                            'edited_by' => $request->user()->id,
+                        ]);
+                    }
+
+                    // ==========================================
+                    // NOTIFICATION TO APPROVERS
+                    // ==========================================
+
+                    $approvers = User::role('admin1')
+                        ->where('id', '!=', $request->user()->id)
+                        ->get();
+
+                    $approval->load([
+                        'visit.outlet',
+                        'ticket',
+                        'submitter',
+                        'reviewer',
+                    ]);
+
+                    if ($approvers->isNotEmpty()) {
+
+                        Notification::send(
+                            $approvers,
+                            new CompletionApprovalNotification($approval)
+                        );
+
+                    }
+                }
+
+                // ==========================================
+                // SYNC TICKET AFTER VISIT CANCELLATION
+                // ==========================================
+
+                if (
+                    !$submitCompletion
+
+                    && $ticket
+
+                    && $ticket->status === 'InProgress'
+
+                    && $previousVisitStatus !== 'Cancelled'
+
+                    && $visit->status === 'Cancelled'
+                ) {
+
+                    app(TicketCompletionService::class)
+                        ->syncAfterVisitChange(
+                            $ticket,
+                            $request->user()->id
+                        );
+
+                }
+
+                return $visit;
+
+            });
+
+        } catch (\Throwable $e) {
+
+            // Hapus file baru jika database transaction gagal
+            foreach ($storedPaths as $path) {
+                Storage::disk('public')->delete($path);
+            }
+
+            throw $e;
+        }
+
+        // Pertahankan WhatsApp untuk update Visit biasa
+        if (!$submitCompletion) {
+
+            $employee = Employee::find($visit->employee_id);
+
+            $tanggal = Carbon::parse($visit->tanggal_visit)
+                ->format('d-m-y');
+
+            $jam = Carbon::parse($visit->tanggal_visit)
+                ->format('H:i');
+
+            $ticketNumber = $visit->ticket?->ticketing ?? 'Tidak Ada';
+
+            $message = "
+            📅 *JADWAL VISIT*
+            *======================*
+            Tanggal : {$tanggal}
+            Jam : {$jam}
+            Outlet : {$visit->outlet->name}
+            Ticket : {$ticketNumber}
+            Status : {$visit->status}
+            Job Desk : {$visit->description}
+            ";
+
+            if ($employee?->phone_number) {
+                try {
+                    WhatsappService::send(
+                        $employee->phone_number,
+                        $message
+                    );
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             }
         }
 
-        $employee = Employee::find($visit->employee_id);
-        // $outlet = Outlet::find($visit->outlet_id);
-        $tanggal = Carbon::parse($visit->tanggal_visit)->format('d-m-y');
-        $jam = Carbon::parse($visit->tanggal_visit)->format('H:i');
+        if ($submitCompletion) {
+            return redirect()
+                ->route('visits.edit', $visit->id)
+                ->with(
+                    'success',
+                    'Completion submitted successfully. Waiting for approval.'
+                );
+        }
 
-        $ticketNumber = $visit->ticket?->ticketing ?? 'Tidak Ada';
-
-        $message = "
-        📅 *JADWAL VISIT*
-        *======================*
-        Tanggal : {$tanggal}
-        Jam : {$jam}
-        Outlet  : {$visit->outlet->name}
-        Ticket  : {$ticketNumber}
-        Status  : {$visit->status}
-        Job Desk : {$visit->description}
-        ";
-
-        WhatsappService::send($employee->phone_number, $message);
-
-        return redirect()->route('visits.index')->with('success', 'Data berhasil di simpan');
-    
+        return redirect()
+            ->route('visits.index')
+            ->with('success', 'Data berhasil di simpan');
     }
 
     /**
@@ -288,15 +571,35 @@ class VisitController extends Controller
 
     public function destroyImage($id)
     {
-        $image = ImageVisit::findOrFail($id);
+        DB::transaction(function () use ($id) {
 
-        // Hapus file fisik
-        Storage::delete('public/' . $image->path);
+            $image = ImageVisit::findOrFail($id);
 
-        // hapus dari database
-        $image->delete();
+            $visit = Visit::query()
+                ->lockForUpdate()
+                ->findOrFail($image->visit_id);
 
-        return back()->with('success', 'Gambar berhasil di hapus');
+            if (in_array($visit->status, ['Pending', 'Finished'])) {
+                throw ValidationException::withMessages([
+                    'images' => 'Cannot delete documentation from a locked visit.',
+                ]);
+            }
+
+            $image = $visit->images()->findOrFail($id);
+
+            $path = $image->path;
+
+            $image->delete();
+
+            DB::afterCommit(function () use ($path) {
+                Storage::disk('public')->delete($path);
+            });
+        });
+
+        return back()->with(
+            'success',
+            'Gambar berhasil di hapus'
+        );
     }
 
     public function exportExcel(Request $request)
@@ -316,8 +619,6 @@ class VisitController extends Controller
         $data = $visits->get();
 
         return Excel::download(new VisitExport($data), 'Visit-IT.xlsx');
-        // $data = $this->queryWithFilter($request);
-        // return Excel::download(new TicketsExport, 'Ticketing-IT.xlsx');
     }
 
     public function exportPDF(Request $request)
@@ -338,11 +639,6 @@ class VisitController extends Controller
 
         $pdf = Pdf::loadView('visits.export-pdf', compact('data'));
         return $pdf->download('RR-Visits.pdf');
-        // $tickets = Ticket::all();
-        // $data = $this->queryWithFilter($request);
-        // $pdf = FacadePdf::loadView('tickets.export-pdf', compact('tickets'));
-        
-        // return $pdf->download('RR-Ticketing.pdf');
     }
 
     public function testWA()
@@ -355,16 +651,8 @@ class VisitController extends Controller
                 'target' => '6281285643784',
                 'message' => 'Test Laravel WA'
             ]);
-        // $response = WhatsappService::send(
-        //     '6281285643784',
-        //     'Test WA dari RRQonnect',
-        // );
 
         dd($response->json());
-
-        // if ($response->successful()) {
-        //     return "WA Berhasil dikirim";
-        // }
 
         return "WA Gagal";
     }

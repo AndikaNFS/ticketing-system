@@ -91,11 +91,12 @@
                                             {{-- <input value="{{ $ticket->problem }}" type="text" name="problem" id="problem" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500" placeholder=" " required /> --}}
                                             {{-- <select name="status" class="border p-1 rounded-lg pr-10 mr-20"> --}}
                                             <select name="status" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
-                                                    <option value=""> Select Status </option>
-                                                    <option value="Open" {{ request('status') == 'Open' ? 'selected' : '' }}>Open</option>
-                                                    <option value="InProgress" {{ request('status') == 'InProgress' ? 'selected' : '' }}>InProgress</option>
-                                                    <option value="Done" {{ request('status') == 'Done' ? 'selected' : '' }}>Done</option>
-                                                    <option value="Cancel" {{ request('status') == 'Cancel' ? 'selected' : '' }}>Cancel</option>
+                                                <option value=""> Select Status </option>
+                                                <option value="Open" @selected(request('status') === 'Open')>Open</option>
+                                                <option value="InProgress" @selected(request('status') === 'InProgress')>InProgress</option>
+                                                <option value="Pending" @selected(request('status') === 'Pending')>Pending</option>
+                                                <option value="Done" @selected(request('status') === 'Done')>Done</option>
+                                                <option value="Cancel" @selected(request('status') === 'Cancel')>Cancel</option>
                                             </select>
 
                                         </div>
@@ -221,13 +222,25 @@
                             </td>
                             
                             <td class="px-6 py-4">
-                                <span class=" px-2 py-1 rounded text-white
-                                     {{ 
-                                        $ticket->status == 'Open' ? 'bg-blue-500' : 
-                                        ($ticket->status == 'InProgress' ? 'bg-yellow-500' : 
-                                        ($ticket->status == 'Done' ? 'bg-green-500' : 'bg-red-500')) }}">
-                                     {{ $ticket->status }}
+                                @php
+                                    $statusClass = match ($ticket->status) {
+                                        'Open' => 'bg-blue-500',
+                                        'InProgress' => 'bg-yellow-500',
+                                        'Pending' => 'bg-purple-500',
+                                        'Done' => 'bg-green-500',
+                                        'Cancel' => 'bg-red-500',
+                                        default => 'bg-gray-500',
+                                    };
+                                @endphp
+                                <span class=" px-2 py-1 rounded text-white {{ $statusClass}}">
+                                     {{ $ticket->status}}
                                 </span>
+
+                                @if ($ticket->status === 'Pending')
+                                    <div class="mt-2 text-xs text-purple-600 dark:text-purple-400 whitespace-nowrap">
+                                        Waiting for Approval
+                                    </div>
+                                @endif
                             </td>
                             <td class="px-6 py-4">
                                 @if (isset( $ticket->employee->name))
@@ -266,10 +279,17 @@
                             <td class="px-6 py-4 text-right">
                                 <div class="flex space-x-4">
                                     <a href="{{ route('tickets.detail', $ticket->id) }}" class="font-medium text-blue-600 dark:text-blue-500 hover:underline">Detail</a>
-                                    @if (auth()->user()->hasRole('admin|admin1|superadmin'))
-                                    <a href="{{ route('tickets.edit', $ticket->id) }}" class="font-medium text-blue-600 dark:text-blue-500 hover:underline">Edit</a>
-                                    @endif  
-
+                                    @hasanyrole('admin|admin1|superadmin')
+                                        <a href="{{ route('tickets.edit', $ticket->id) }}" 
+                                            class="font-medium text-blue-600 dark:text-blue-500 hover:underline
+                                            {{ $ticket->status === 'Pending' ? 'text-gray-500' : 'text-blue-600 dark:text-blue-500'}}">
+                                            @if ($ticket->status === 'Pending')
+                                                View
+                                            @else
+                                                Edit
+                                            @endif     
+                                        </a>
+                                    @endhasanyrole
                                 </div>
                             </td>
                             @endforeach

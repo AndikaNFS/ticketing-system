@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Ticket;
 use App\Models\Employee;
 use App\Models\Outlet;
+use App\Services\DashboardApprovalService;
 use Carbon\Carbon;
 // use Illuminate\Container\Attributes\DB;
 use Illuminate\Http\Request;
@@ -19,7 +20,10 @@ class DashboardController extends Controller
      */
     public function index(Request $request)
     {
-       $statusCounts = Ticket::selectRaw("
+        $approvalService = app(DashboardApprovalService::class);
+        [$approvalStart, $approvalEnd] = $approvalService->dateRange($request);
+       
+        $statusCounts = Ticket::selectRaw("
             SUM(CASE WHEN status = 'Open' THEN 1 END) as  Open,
             SUM(CASE WHEN status = 'InProgress' THEN 1 END) as  InProgress,
             SUM(CASE WHEN status = 'Done' THEN 1 END) as  Done
@@ -33,18 +37,6 @@ class DashboardController extends Controller
         $ticketsByOutlet = Ticket::select('outlet_id', DB::raw('COUNT(*) as total'))
                             ->groupBy('outlet_id')
                             ->get();
-
-        // $monthlyTickets = Ticket::selectRaw("DATE_TRUNC('month', created_at) AS bulan, COUNT(*) AS total")
-        //                     ->groupBy('bulan')
-        //                     ->orderBy('bulan')
-        //                     ->get();
-
-        // $monthlyTickets->map(function ($item) {
-        //     return [
-        //         'bulan' => \Carbon\Carbon::parse($item['bulan'])->isoFormat('MMM YYYY'),
-        //         'total' => $item['total']
-        //     ];
-        // });
 
         $driver = DB::getDriverName();
 
@@ -60,16 +52,6 @@ class DashboardController extends Controller
             ->orderBy('bulan')
             ->get();
 
-
-        
-        // $monthlyTickets = Ticket::selectRaw("MONTH(created_at) as bulan, COUNT(*) as total")
-        //                     ->groupBy('bulan')
-        //                     ->get();
-        
-        // $completionTime = Ticket::selectRaw("(date_finish::date - start_date::date) AS lama")
-        //                         ->with('outlet:id,name')
-        //                         ->whereNotNull('date_finish')
-        //                         ->get();
         $driver = DB::getDriverName();
 
         if ($driver === 'pgsql') {
@@ -83,40 +65,10 @@ class DashboardController extends Controller
             ->select(DB::raw("$diffColumn AS lama"))
             ->whereNotNull('date_finish')
             ->get();
-        
-
-        // dd([
-        //     'status' => $statusCounts->toArray(),
-        //     'pic' => $ticketsByPIC->toArray(),
-        //     'outlet' => $ticketsByOutlet->toArray(),
-        //     'monthly' => $monthlyTickets->toArray(),
-            // 'sla' => $completionTime->toArray(),
-        // ]);
-
-       
-
-
-        // $filter = $request->filter;
-
-        // $tickets = Ticket::query();
-
-        // // Filter By Month
-        // if ($filter == 'month' && $request->filled('month')) {
-        //     $month = $request->month;
-        //     $tickets->whereRaw("to_char(created_at, 'YYYY-MM') = ?", [$month]);
-        // }
-
-        // // Filter by Week
-        // if ($filter == 'week' && $request->filled('week')) {
-        //     $week = $request->week;
-        //     $year = substr($week, 0, 4);
-        //     $weekNumber = substr($week, 6);
-
-        //     $tickets->whereRaw("EXTRACT(YEAR FROM created_at) = ?", [$year])
-        //             ->whereRaw("EXTRACT(YEAR FROM created_at) = ?", [$weekNumber]);
-        // }
 
         $filter = $request->filter;
+
+
         $tickets = Ticket::query();
 
         $driver = DB::getDriverName(); // mysql atau pgsql
@@ -155,21 +107,18 @@ class DashboardController extends Controller
         $ticketData = $tickets->get();
 
         // Status Count
-        $statusCounts = [
-            'Open' => $ticketData->where('status', 'Open')->count(),
-            'InProgress' => $ticketData->where('status', 'InProgress')->count(),
-            'Done' => $ticketData->where('status', 'Done')->count(),
+        // $statusCounts = [
+        //     'Open' => $ticketData->where('status', 'Open')->count(),
+        //     'InProgress' => $ticketData->where('status', 'InProgress')->count(),
+        //     'Done' => $ticketData->where('status', 'Done')->count(),
             
-        ];
+        // ];
 
-        // PIC Count
-        // $ticketsByPIC = $ticketData
-        //     ->groupBy('employee_id')
-        //     ->map(fn ($row) => [
-        //         'employee_id' => $row->first()->employee_id,
-        //         'total' => $row->count()      
-        //     ])
-        //     ->values();
+        $statusCounts = (clone $tickets)
+            ->selectRaw('status, COUNT(*) AS total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         $ticketsByPIC = $ticketData 
                 ->groupBy('employee_id')
                 ->map(function ($row) {
@@ -182,15 +131,6 @@ class DashboardController extends Controller
                 })
                 ->values();
 
-
-        // Outlet
-        // $ticketsByOutlet = $ticketData
-        //         ->groupBy('outlet_id')
-        //         ->map(fn ($row) => [
-        //             'outlet_id' => $row->first()->outlet_id,
-        //             'total' => $row->count()
-        //         ])
-        //         ->values();
         $ticketsByOutlet = $ticketData
                 ->groupBy('outlet_id')
                 ->map(function ($row) {
@@ -218,13 +158,27 @@ class DashboardController extends Controller
         $completionTime = [
             'lama' => $days->count() ? round($days->avg(), 1) : 0
         ];
-        // $completionTime = [
-        //     'lama' => round($ticketData->avg(fn ($row) => 
-        //         $row->date_finish ? $row->date_finish->diffInDays($row->start_date) : 0
-        // ), 1)
-        // ];
 
-        return view ('dashboard', compact('statusCounts', 'ticketsByPIC', 'monthlyTickets', 'completionTime', 'ticketsByOutlet'));
+        // ==========================================
+        // COMPLETION APPROVAL STATISTICS
+        // ==========================================
+
+        $approvalStats = null;
+
+        if ($request->user()?->hasAnyRole([
+            'admin1',
+            'superadmin',
+            'direksi',
+        ])) {
+
+            $approvalStats = $approvalService->build(
+                $approvalStart,
+                $approvalEnd
+            );
+
+        }
+
+        return view ('dashboard', compact('statusCounts', 'ticketsByPIC', 'monthlyTickets', 'completionTime', 'ticketsByOutlet', 'approvalStats'));
     }
 
     // Chart Status

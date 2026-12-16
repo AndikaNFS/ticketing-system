@@ -24,6 +24,13 @@ return new class extends Migration
             $table->string('user')->nullable();
             $table->string('description')->nullable();
             // $table->dropColumn('user');
+            
+            $table->unsignedBigInteger('employee_id')->nullable()->after('status');
+            $table->foreign('employee_id')->references('id')->on('employees')->onDelete('set null');
+            $table->unsignedBigInteger('edited_by')->nullable()->after('employee_id');
+            $table->foreign('edited_by')->references('id')->on('users')->onDelete('set null');  
+            $table->unsignedBigInteger('outlet_id')->nullable()->after('employee_id');
+            $table->foreign('outlet_id')->references('id')->on('outlets')->onDelete('set null');  
             $table->timestamps();
         });
     }

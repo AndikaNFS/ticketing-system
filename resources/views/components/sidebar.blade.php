@@ -6,10 +6,11 @@
          @php
             $isITSupportActive = request()->routeIs('tickets.*') || 
                                  request()->routeIs('visits.*') || 
+                                 request()->routeIs('completion-approvals.*') || 
                                  request()->routeIs('schedules.*');
                                  
             $isInventoryActive = request()->routeIs('categories.*') ||
-                                 request()->routeIs('inventory.*') ||
+                                 request()->routeIs('inventories.*') ||
                                  request()->routeIs('assets.*') ||
                                  request()->routeIs('assets.transfers.*') ||
                                  request()->routeIs('assets.repairs.*');
@@ -28,7 +29,7 @@
          @endphp
 
          {{-- IT Support --}}
-         @if(auth()->user()->hasRole('superadmin|admin|hrd|direksi'))
+         @if(auth()->user()->hasRole('superadmin|admin|admin1|hrd|direksi'))
          <li>
             <a href="{{ route('dashboard') }}" class="flex items-center p-2 text-gray-900 rounded-lg dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 group">
                <svg class="w-6 h-6 text-gray-800 dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
@@ -60,7 +61,7 @@
             @endif
 
             <ul id="dropdown-it" class="py-2 space-y-2 {{ $isITSupportActive ? '' : 'hidden' }}">
-               @if(auth()->user()->hasRole('superadmin|admin|direksi'))
+               @if(auth()->user()->hasRole('superadmin|admin|admin1|direksi'))
                      <li>
                         <a href="{{ route('tickets.index') }}"
                            class="flex items-center w-full p-2 transition duration-75 rounded-lg pl-11 group 
@@ -75,9 +76,26 @@
                            Visit Schedule
                         </a>
                      </li>
+                     @role('admin1|superadmin')
+
+                        <li>
+
+                           <a href="{{ route('completion-approvals.index') }}"
+                                 class="flex items-center w-full p-2 transition duration-75 rounded-lg pl-11 group
+                                       {{ request()->routeIs('completion-approvals.*')
+                                             ? 'text-blue-600 dark:text-blue-400 font-semibold'
+                                             : 'text-gray-700 dark:text-gray-200' }}">
+
+                                 Completion Approval
+
+                           </a>
+
+                        </li>
+
+                     @endrole
                @endif
 
-               @if(auth()->user()->hasRole('superadmin|admin|hrd|direksi'))
+               @if(auth()->user()->hasRole('superadmin|admin|admin1|hrd|direksi'))
                      <li>
                         <a href="{{ route('schedules.index') }}"
                            class="flex items-center w-full p-2 transition duration-75 rounded-lg pl-11 group 
@@ -127,7 +145,7 @@
                      {{-- <a href="{{ route('inventory.index') }}" class="pl-10 flex items-center px-2 py-1.5 text-body rounded-base hover:bg-neutral-tertiary hover:text-fg-brand group">Inventory</a> --}}
                      <a href="{{ route('inventories.index') }}"
                         class="flex items-center w-full p-2 transition duration-75 rounded-lg pl-11 group 
-                        {{ request()->routeIs('inventory.*') ? 'text-blue-600 font-semibold' : 'text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700' }}">
+                        {{ request()->routeIs('inventories.*') ? 'text-blue-600 font-semibold' : 'text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700' }}">
                         Quantity List
                      </a>
                   </li>

@@ -34,4 +34,14 @@ class Visit extends Model
     {
         return $this->belongsTo(Employee::class, 'employee_id');
     }
+    
+    public function completionApprovals()
+    {
+        return $this->hasMany(CompletionApproval::class)->orderbyDesc('submitted_at')->orderbyDesc('id');
+    }
+
+    public function latestCompletionApproval()
+    {
+        return $this->hasOne(CompletionApproval::class)->latestOfMany('submitted_at');
+    }
 }
