@@ -60,73 +60,115 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
-        // Hanya mengambil notifikasi milik user login
+        // Hanya notifikasi milik user login
         $notification = $user->notifications()
             ->whereKey($id)
             ->firstOrFail();
 
         $data = $notification->data;
 
-        // Mark as Read
         $notification->markAsRead();
 
-        // Handle Completion Approval Notification
         if (($data['event'] ?? null) === 'completion_approval') {
 
-            $approval = CompletionApproval::with('visit')
-                ->find($data['approval_id'] ?? null);
+            // ==========================================
+            // GET APPROVAL
+            // ==========================================
 
-            // Handle data approval yang sudah tidak tersedia
-            if (!$approval || !$approval->visit) {
+            $approval = CompletionApproval::with([
+                'visit',
+                'ticket',
+            ])->find($data['approval_id'] ?? null);
+
+
+            // ==========================================
+            // VALIDATE APPROVAL TARGET
+            // ==========================================
+
+            if (
+                !$approval
+                || (!$approval->visit && !$approval->ticket)
+            ) {
+
                 return redirect()
                     ->route('notifications.index')
                     ->with(
                         'warning',
                         'The related completion request is no longer available.'
                     );
+
             }
 
             $status = $data['status'] ?? null;
 
-            // New Completion Request
+
+            // ==========================================
+            // PENDING APPROVAL
+            // ==========================================
+
             if ($status === 'Pending') {
 
-                if (
-                    !$user->canReviewCompletionRequest()
-                    || (int) $approval->submitted_by === (int) $user->id
-                ) {
+                if (!$user->canReviewCompletionRequest()) {
+
                     return redirect()
                         ->route('notifications.index')
                         ->with(
                             'warning',
                             'You do not have access to review this request.'
                         );
+
                 }
 
                 return redirect()->route(
                     'completion-approvals.show',
                     $approval->id
                 );
+
             }
 
-            // Approved or Rejected
-            if (in_array($status, ['Approved', 'Rejected'], true)) {
+
+            // ==========================================
+            // APPROVED / REJECTED
+            // ==========================================
+
+            if (in_array(
+                $status,
+                ['Approved', 'Rejected'],
+                true
+            )) {
 
                 abort_unless(
-                    (int) $approval->submitted_by === (int) $user->id,
+                    (int) $approval->submitted_by
+                        === (int) $user->id,
                     403
                 );
 
-                return redirect()->route(
-                    'visits.detail',
-                    $approval->visit_id
-                );
+                // Ticket Only
+                if ($approval->isTicketOnly() && $approval->ticket) {
+
+                    return redirect()->route(
+                        'tickets.detail',
+                        $approval->ticket_id
+                    );
+
+                }
+
+                // Visit Only / Visit + Ticket
+                if ($approval->visit) {
+
+                    return redirect()->route(
+                        'visits.detail',
+                        $approval->visit_id
+                    );
+
+                }
+
             }
+
         }
 
         return redirect()->route('notifications.index');
     }
-
 
     // ==========================================
     // 3. MARK ALL AS READ

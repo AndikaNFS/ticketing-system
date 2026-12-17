@@ -101,6 +101,66 @@
 
             </span>
 
+            @php
+                $notificationData = $notification->data;
+            @endphp
+
+            <div class="flex flex-wrap gap-1.5 mt-2">
+
+                {{-- Approval Type --}}
+                @if (!empty($notificationData['approval_type']))
+
+                    <span class="px-2 py-0.5 rounded text-xs
+                                font-medium bg-indigo-100
+                                text-indigo-800 dark:bg-indigo-900
+                                dark:text-indigo-300">
+
+                        {{ $notificationData['approval_type'] }}
+
+                    </span>
+
+                @endif
+
+
+                {{-- Visit Status --}}
+                @if (!empty($notificationData['visit_status']))
+
+                    <span class="px-2 py-0.5 rounded text-xs
+                                font-medium bg-blue-100
+                                text-blue-800 dark:bg-blue-900
+                                dark:text-blue-300">
+
+                        Visit: {{ $notificationData['visit_status'] }}
+
+                    </span>
+
+                @endif
+
+
+                {{-- Ticket Status --}}
+                @if (!empty($notificationData['ticket_status']))
+
+                    @php
+                        $ticketStatusClass = match ($notificationData['ticket_status']) {
+                            'Done' => 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
+                            'InProgress' => 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
+                            'Pending' => 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300',
+                            'Cancel' => 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300',
+                            default => 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+                        };
+                    @endphp
+
+                    <span class="px-2 py-0.5 rounded text-xs
+                                font-medium {{ $ticketStatusClass }}">
+
+                        Ticket: {{ $notificationData['ticket_status'] }}
+
+                    </span>
+
+                @endif
+
+            </div>
+
 
             {{-- Outlet --}}
             @if (!empty($data['outlet']))

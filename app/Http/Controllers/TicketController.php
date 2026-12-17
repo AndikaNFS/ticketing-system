@@ -8,6 +8,8 @@ use App\Models\Employee;
 use App\Models\Image;
 use App\Models\Outlet;
 use App\Models\Ticket;
+use App\Models\User;
+use App\Notifications\CompletionApprovalNotification;
 use App\Services\WhatsappService;
 use Barryvdh\DomPDF\Facade\Pdf as FacadePdf;
 // use PDF;
@@ -506,8 +508,36 @@ class TicketController extends Controller
                         'edited_by' => $request->user()->id,
 
                     ]);
-
+                    
+                    // ==========================================
+                    // SEND COMPLETION REQUEST NOTIFICATION
+                    // ==========================================
+    
+                    $approval->load([
+                        'visit.outlet',
+                        'ticket.outlet',
+                        'submitter',
+                        'reviewer',
+                    ]);
+    
+                    $approvers = User::role([
+                        'admin1',
+                        'superadmin',
+                    ], 'web')
+                        ->get()
+                        ->filter(
+                            fn ($user) => $user->canReviewCompletionApproval()
+                        );
+    
+                    foreach ($approvers as $approver) {
+    
+                        $approver->notify(
+                            new CompletionApprovalNotification($approval)
+                        );
+    
+                    }
                 }
+
 
                 return $ticket;
 

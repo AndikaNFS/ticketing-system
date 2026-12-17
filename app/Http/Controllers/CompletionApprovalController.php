@@ -672,29 +672,25 @@ class CompletionApprovalController extends Controller
             }
 
             // ==========================================
-            // 15. EXISTING VISIT NOTIFICATION
+            // 15. SEND COMPLETION APPROVAL NOTIFICATION
             // ==========================================
 
-            if ($visit) {
+            $lockedApproval->load([
+                'visit.outlet',
+                'ticket.outlet',
+                'submitter',
+                'reviewer',
+            ]);
 
-                $lockedApproval->load([
-                    'visit.outlet',
-                    'ticket',
-                    'submitter',
-                    'reviewer',
-                ]);
+            $submitter = $lockedApproval->submitter;
 
-                $submitter = $lockedApproval->submitter;
+            if ($submitter) {
 
-                if ($submitter) {
-
-                    $submitter->notify(
-                        new CompletionApprovalNotification(
-                            $lockedApproval
-                        )
-                    );
-
-                }
+                $submitter->notify(
+                    new CompletionApprovalNotification(
+                        $lockedApproval
+                    )
+                );
 
             }
 
