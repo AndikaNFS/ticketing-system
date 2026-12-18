@@ -53,6 +53,7 @@ class CompletionApprovalController extends Controller
             'Ticket Only',
             'Visit Only',
             'Visit + Ticket',
+            'Linked Ticket Finalizaton',
         ];
 
         if (!in_array($type, $allowedTypes, true)) {
@@ -108,7 +109,11 @@ class CompletionApprovalController extends Controller
             case 'Ticket Only':
 
                 $query->whereNull('visit_id')
-                    ->whereNotNull('ticket_id');
+                    ->whereNotNull('ticket_id')
+                    ->where(
+                        'request_kind',
+                        CompletionApproval::REQUEST_KIND_STANDARD
+                    );
 
                 break;
 
@@ -123,6 +128,17 @@ class CompletionApprovalController extends Controller
 
                 $query->whereNotNull('visit_id')
                     ->whereNotNull('ticket_id');
+
+                break;
+
+            case 'Linked Ticket Finalization':
+
+                $query->whereNull('visit_id')
+                    ->whereNotNull('ticket_id')
+                    ->where(
+                        'request_kind',
+                        CompletionApproval::REQUEST_KIND_LINKED_FINALIZATION
+                    );
 
                 break;
 
@@ -310,6 +326,164 @@ class CompletionApprovalController extends Controller
             );
     }
 
+    public function ready(Request $request)
+    {
+        abort_unless(
+            $request->user()->canReviewCompletionApproval(),
+            403
+        );
+
+        $search = trim((string) $request->input('search', ''));
+
+        $type = $request->input('type', 'all');
+
+        if (!in_array($type, [
+            'all',
+            'linked',
+            'ticket_only',
+        ], true)) {
+
+            $type = 'all';
+
+        }
+
+
+        // ==========================================
+        // SUMMARY
+        // ==========================================
+
+        $summary = [
+
+            'linked' => Ticket::readyForLinkedFinalization()
+                ->count(),
+
+            'ticket_only' => Ticket::readyForTicketOnlyCompletion()
+                ->count(),
+
+        ];
+
+        $summary['total'] =
+            $summary['linked'] + $summary['ticket_only'];
+
+
+        // ==========================================
+        // READY TICKET QUERY
+        // ==========================================
+
+        $query = Ticket::query()
+
+            ->with([
+                'outlet',
+                'employee',
+            ])
+
+            ->withCount([
+
+                'visits',
+
+                'visits as finished_visits_count' =>
+                    fn ($query) =>
+                        $query->where('status', 'Finished'),
+
+                'visits as cancelled_visits_count' =>
+                    fn ($query) =>
+                        $query->where('status', 'Cancelled'),
+
+            ]);
+
+
+        // ==========================================
+        // FILTER TYPE
+        // ==========================================
+
+        if ($type === 'linked') {
+
+            $query->readyForLinkedFinalization();
+
+        } elseif ($type === 'ticket_only') {
+
+            $query->readyForTicketOnlyCompletion();
+
+        } else {
+
+            $query->where(function ($query) {
+
+                $query->where(
+                    fn ($q) => $q->readyForLinkedFinalization()
+                )
+
+                ->orWhere(
+                    fn ($q) => $q->readyForTicketOnlyCompletion()
+                );
+
+            });
+
+        }
+
+
+        // ==========================================
+        // SEARCH
+        // ==========================================
+
+        if ($search !== '') {
+
+            $query->where(function ($query) use ($search) {
+
+                $query->whereLike(
+                    'ticketing',
+                    "%{$search}%"
+                )
+
+                ->orWhereLike(
+                    'problem',
+                    "%{$search}%"
+                )
+
+                ->orWhereHas('outlet', function ($q) use ($search) {
+
+                    $q->whereLike(
+                        'name',
+                        "%{$search}%"
+                    );
+
+                })
+
+                ->orWhereHas('employee', function ($q) use ($search) {
+
+                    $q->whereLike(
+                        'name',
+                        "%{$search}%"
+                    );
+
+                });
+
+            });
+
+        }
+
+
+        // ==========================================
+        // PAGINATION
+        // ==========================================
+
+        $tickets = $query
+
+            ->orderBy('created_at', 'asc')
+
+            ->orderBy('id', 'asc')
+
+            ->paginate(15)
+
+            ->withQueryString();
+
+        return view('completion-approvals.ready', compact(
+            'tickets',
+            'summary',
+            'search',
+            'type'
+        ));
+    }
+
     private function reviewCompletion(Request $request, CompletionApproval $approval, bool $approved, ?string $rejectionReason = null ): void 
     {
         // ==========================================
@@ -491,12 +665,52 @@ class CompletionApprovalController extends Controller
             }
 
             // ==========================================
+            // 9A. VALIDATE LINKED TICKET FINALIZATION
+            // ==========================================
+
+            if (
+                $approved
+                && $lockedApproval->isLinkedTicketFinalization()
+            ) {
+
+                $hasFinishedVisit = $ticket->visits()
+                    ->where('status', 'Finished')
+                    ->exists();
+
+                if (
+                    !$hasFinishedVisit
+                    || $this->hasUnfinishedLinkedWork(
+                        $ticket,
+                        $lockedApproval
+                    )
+                ) {
+
+                    throw ValidationException::withMessages([
+
+                        'approval' =>
+                            'This ticket cannot be finalized because its visit requirements are no longer satisfied.',
+
+                    ]);
+
+                }
+
+            }
+
+            // ==========================================
             // 9B. VALIDATE TICKET COMPLETION ACTION
             // ==========================================
 
             $ticketCompletionAction = null;
 
-            if ($approved && $visit && $ticket) {
+            if (
+                $approved
+                && $lockedApproval->isLinkedTicketFinalization()
+            ) {
+
+                $ticketCompletionAction =
+                    CompletionApproval::TICKET_ACTION_COMPLETE;
+
+            } elseif ($approved && $visit && $ticket) { 
 
                 $validated = $request->validate([
 
@@ -558,7 +772,9 @@ class CompletionApprovalController extends Controller
 
             if ($approved && $ticket) {
 
-                $dateFinish = $lockedApproval->submitted_at;
+                $dateFinish = $lockedApproval->isLinkedTicketFinalization()
+                    ? $lockedApproval->work_completed_at
+                    : $lockedApproval->submitted_at;
 
                 $startDate = $ticket->start_date;
 
@@ -569,13 +785,26 @@ class CompletionApprovalController extends Controller
 
                 // Ticket Only wajib memiliki Start Date valid
                 if (
-                    $lockedApproval->isTicketOnly()
-                    && !$hasValidDuration
+                    (
+                        $lockedApproval->isTicketOnly()
+
+                        || $lockedApproval->isLinkedTicketFinalization()
+                    )
+
+                    && (
+                        !$hasValidDuration
+
+                        || !$lockedApproval->submitted_at
+
+                        || $dateFinish->gt($lockedApproval->submitted_at)
+                    )
                 ) {
 
                     throw ValidationException::withMessages([
+
                         'approval' =>
-                            'The ticket does not have a valid work duration.',
+                            'The ticket does not have a valid work completion date or duration.',
+
                     ]);
 
                 }
@@ -638,8 +867,11 @@ class CompletionApprovalController extends Controller
             if ($ticket) {
 
                 // Ticket Only Approval
-                if ($lockedApproval->isTicketOnly()) {
+                if (
+                    $lockedApproval->isTicketOnly()
 
+                    || $lockedApproval->isLinkedTicketFinalization()
+                ) {
                     $ticket->update([
 
                         'status' => $approved
@@ -686,27 +918,33 @@ class CompletionApprovalController extends Controller
 
             if ($submitter) {
 
-                $submitter->notify(
-                    new CompletionApprovalNotification(
-                        $lockedApproval
-                    )
-                );
+                    $submitter->notify(
+                        new CompletionApprovalNotification(
+                            $lockedApproval
+                        )
+                    );
 
-            }
-
+                }
         });
     }
 
-    private function hasUnfinishedLinkedWork(
-        Ticket $ticket,
-        CompletionApproval $approval
-    ): bool {
-
+    private function hasUnfinishedLinkedWork(Ticket $ticket, CompletionApproval $approval): bool 
+    {
         $hasUnfinishedVisit = $ticket->visits()
-            ->where('id', '!=', $approval->visit_id)
+
+            ->when(
+                $approval->visit_id !== null,
+                fn ($query) => $query->where(
+                    'id',
+                    '!=',
+                    $approval->visit_id
+                )
+            )
+
             ->where(function ($query) {
 
                 $query->whereNull('status')
+
                     ->orWhereNotIn('status', [
                         'Finished',
                         'Cancelled',

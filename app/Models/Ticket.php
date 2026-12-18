@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Ticket extends Model
@@ -104,6 +105,84 @@ class Ticket extends Model
             && !$this->hasLinkedVisits()
 
             && !$this->hasPendingCompletionApproval();
+    }
+
+    public function canSubmitLinkedFinalization(): bool
+    {
+        return static::query()
+            ->whereKey($this->id)
+            ->readyForLinkedFinalization()
+            ->exists();
+    }
+
+    // ==========================================
+    // READY FOR LINKED TICKET FINALIZATION
+    // ==========================================
+
+    public function scopeReadyForLinkedFinalization( Builder $query ): Builder 
+    {
+        return $query
+
+            // Ticket masih dalam pengerjaan
+            ->where('status', 'InProgress')
+
+            // Minimal memiliki satu Visit Finished
+            ->whereHas('visits', function ($query) {
+
+                $query->where('status', 'Finished');
+
+            })
+
+            // Tidak memiliki Visit yang belum selesai
+            ->whereDoesntHave('visits', function ($query) {
+
+                $query->where(function ($query) {
+
+                    $query->whereNull('status')
+
+                        ->orWhereNotIn('status', [
+                            'Finished',
+                            'Cancelled',
+                        ]);
+
+                });
+
+            })
+
+            // Tidak memiliki approval yang sedang Pending
+            ->whereDoesntHave(
+                'completionApprovals',
+                function ($query) {
+
+                    $query->where(
+                        'status',
+                        CompletionApproval::STATUS_PENDING
+                    );
+
+                }
+            );
+
+    }
+
+    public function scopeReadyForTicketOnlyCompletion(Builder $query): Builder 
+    {
+        return $query
+
+            ->where('status', 'InProgress')
+
+            ->whereDoesntHave('visits')
+
+            ->whereDoesntHave(
+                'completionApprovals',
+                function ($query) {
+
+                    $query->where(
+                        'status',
+                        CompletionApproval::STATUS_PENDING
+                    );
+
+                }
+            );
     }
     
 }

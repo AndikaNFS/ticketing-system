@@ -81,61 +81,163 @@ class TicketCompletionService
         }
 
         // ==========================================
-        // 4. GET LATEST APPROVED COMPLETION
+        // 4. GET LATEST COMPLETION DECISION
         // ==========================================
 
-        $approvedQuery = $ticket
-            ->completionApprovals()
-            ->where(
-                'status',
-                CompletionApproval::STATUS_APPROVED
-            );
+        $latestDecision = $ticket->completionApprovals()
 
-        // Ambil keputusan penyelesaian Ticket terbaru
-        $latestDecision = (clone $approvedQuery)
-            ->whereNotNull('visit_id')
-            ->whereNotNull('ticket_completion_action')
+            ->where(function ($query) {
+
+                // Keputusan approval Visit + Ticket
+                $query->where(function ($query) {
+
+                    $query->where(
+                        'status',
+                        CompletionApproval::STATUS_APPROVED
+                    )
+
+                    ->whereNotNull('visit_id')
+
+                    ->whereNotNull('ticket_completion_action');
+
+                })
+
+                // Keputusan Finalize Linked Ticket
+                ->orWhere(function ($query) {
+
+                    $query->where(
+                        'request_kind',
+                        CompletionApproval::REQUEST_KIND_LINKED_FINALIZATION
+                    )
+
+                    ->whereNull('visit_id')
+
+                    ->whereIn('status', [
+                        CompletionApproval::STATUS_APPROVED,
+                        CompletionApproval::STATUS_REJECTED,
+                    ]);
+
+                });
+
+            })
+
             ->reorder('reviewed_at', 'desc')
+
             ->orderByDesc('id')
+
             ->first();
 
-        // Jika belum ada keputusan baru,
-        // gunakan flow approval lama.
+
+        // ==========================================
+        // FALLBACK FOR LEGACY APPROVALS
+        // ==========================================
+
         $latestApproved = $latestDecision
-            ?? (clone $approvedQuery)
+
+            ?? $ticket->completionApprovals()
+
+                ->where(
+                    'status',
+                    CompletionApproval::STATUS_APPROVED
+                )
+
                 ->whereHas('visit', function ($query) use ($ticket) {
 
                     $query->where('status', 'Finished')
                         ->where('ticket_id', $ticket->id);
 
                 })
+
                 ->reorder('submitted_at', 'desc')
+
                 ->orderByDesc('id')
+
                 ->first();
 
-        // Pastikan approval berasal dari Visit valid
-        // yang masih terhubung dan berstatus Finished.
-        $hasValidFinishedVisit = $latestApproved
-            && $ticket->visits()
-                ->where('id', $latestApproved->visit_id)
-                ->where('status', 'Finished')
-                ->exists();
+
+        // ==========================================
+        // VALIDATE COMPLETION TARGET
+        // ==========================================
+
+        $isFinalization =
+            $latestApproved?->isLinkedTicketFinalization()
+            ?? false;
+
+        $hasValidCompletion = false;
+
+        if ($latestApproved) {
+
+            if ($isFinalization) {
+
+                $completedAt =
+                    $latestApproved->work_completed_at;
+
+                $startDate = $ticket->start_date;
+
+                $hasValidCompletion =
+
+                    $hasFinishedVisit
+
+                    && $completedAt
+
+                    && $startDate
+
+                    && $latestApproved->submitted_at
+
+                    && $startDate->lte($completedAt)
+
+                    && $completedAt->lte(
+                        $latestApproved->submitted_at
+                    );
+
+            } else {
+
+                $hasValidCompletion = $ticket->visits()
+
+                    ->where('id', $latestApproved->visit_id)
+
+                    ->where('status', 'Finished')
+
+                    ->exists();
+
+            }
+
+        }
+
+
+        // ==========================================
+        // CHECK LATEST DECISION
+        // ==========================================
 
         $shouldKeepTicketOpen = $latestDecision
-            && $latestDecision->ticket_completion_action
-                !== CompletionApproval::TICKET_ACTION_COMPLETE;
 
-        // Ticket tetap InProgress jika:
-        // - Approval tidak valid
-        // - Approver memilih Keep Ticket InProgress
+            && (
 
-        if (!$hasValidFinishedVisit || $shouldKeepTicketOpen) {
+                $latestDecision->status
+                    !== CompletionApproval::STATUS_APPROVED
+
+                || $latestDecision->ticket_completion_action
+                    !== CompletionApproval::TICKET_ACTION_COMPLETE
+
+            );
+
+
+        // ==========================================
+        // KEEP TICKET INPROGRESS
+        // ==========================================
+
+        if (!$hasValidCompletion || $shouldKeepTicketOpen) {
 
             $ticket->update([
+
                 'status' => 'InProgress',
+
                 'date_finish' => null,
+
                 'lama_pengerjaan' => null,
+
                 'edited_by' => $editedBy,
+
             ]);
 
             return;
@@ -145,7 +247,11 @@ class TicketCompletionService
         // 5. CALCULATE WORK DURATION
         // ==========================================
 
-        $dateFinish = $latestApproved->submitted_at;
+        $dateFinish = $isFinalization
+
+            ? $latestApproved->work_completed_at
+
+            : $latestApproved->submitted_at;
 
         $startDate = $ticket->start_date;
 

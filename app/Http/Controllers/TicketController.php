@@ -282,10 +282,41 @@ class TicketController extends Controller
                 // 1. PROTEKSI TICKET PENDING
                 // ==========================================
 
-                if ($ticket->status === 'Pending') {
+                if ($ticket->status === 'Pending' 
+                    || $ticket->hasPendingCompletionApproval()) {
                     throw ValidationException::withMessages([
                         'status' => 'This ticket is waiting for approval and cannot be edited.',
                     ]);
+                }
+
+                // ==========================================
+                // PROTECT FINALIZED TICKET
+                // ==========================================
+
+                $hasApprovedFinalization = $ticket
+                    ->completionApprovals()
+                    ->where(
+                        'request_kind',
+                        CompletionApproval::REQUEST_KIND_LINKED_FINALIZATION
+                    )
+                    ->where(
+                        'status',
+                        CompletionApproval::STATUS_APPROVED
+                    )
+                    ->exists();
+
+                if (
+                    $ticket->status === 'Done'
+                    && $hasApprovedFinalization
+                ) {
+
+                    throw ValidationException::withMessages([
+
+                        'status' =>
+                            'This ticket has been finalized and cannot be edited.',
+
+                    ]);
+
                 }
 
                 // ==========================================
@@ -615,6 +646,199 @@ class TicketController extends Controller
         return redirect()
             ->route('tickets.index')
             ->with('success', 'Data berhasil disimpan!');
+    }
+
+    public function submitFinalCompletion(Request $request,Ticket $ticket) 
+    {
+
+        // ==========================================
+        // 1. AUTHORIZATION
+        // ==========================================
+
+        abort_unless(
+            $request->user()->canSubmitCompletionRequest(),
+            403,
+            'You are not authorized to submit completion requests.'
+        );
+
+
+        // ==========================================
+        // 2. VALIDATE INPUT
+        // ==========================================
+
+        $validated = $request->validate([
+
+            'work_completed_at' => [
+                'required',
+                'date',
+                'before_or_equal:now',
+            ],
+
+            'completion_notes' => [
+                'nullable',
+                'string',
+                'max:5000',
+            ],
+
+        ]);
+
+
+        // ==========================================
+        // 3. DATABASE TRANSACTION
+        // ==========================================
+
+        DB::transaction(function () use (
+            $request,
+            $ticket,
+            $validated
+        ) {
+
+            // Lock Ticket sebelum memeriksa eligibility
+            $lockedTicket = Ticket::query()
+                ->lockForUpdate()
+                ->findOrFail($ticket->id);
+
+
+            // ==========================================
+            // 4. VALIDATE ELIGIBILITY
+            // ==========================================
+
+            if (!$lockedTicket->canSubmitLinkedFinalization()) {
+
+                throw ValidationException::withMessages([
+
+                    'completion' =>
+                        'This ticket is not eligible for final completion. Please check its status, linked visits and pending approvals.',
+
+                ]);
+
+            }
+
+
+            // ==========================================
+            // 5. VALIDATE WORK DATE
+            // ==========================================
+
+            $submittedAt = now();
+
+            $workCompletedAt =
+                \Illuminate\Support\Carbon::parse(
+                    $validated['work_completed_at']
+                );
+
+            $startDate = $lockedTicket->start_date;
+
+            if (!$startDate) {
+
+                throw ValidationException::withMessages([
+
+                    'start_date' =>
+                        'Please update the ticket Start Date before submitting final completion.',
+
+                ]);
+
+            }
+
+            if (
+                $workCompletedAt->lt($startDate)
+                || $workCompletedAt->gt($submittedAt)
+            ) {
+
+                throw ValidationException::withMessages([
+
+                    'work_completed_at' =>
+                        'Work completion date must be between the ticket start date and submission date.',
+
+                ]);
+
+            }
+
+
+            // ==========================================
+            // 6. CREATE FINAL COMPLETION APPROVAL
+            // ==========================================
+
+            $approval = CompletionApproval::create([
+
+                'visit_id' => null,
+
+                'ticket_id' => $lockedTicket->id,
+
+                'request_kind' =>
+                    CompletionApproval::REQUEST_KIND_LINKED_FINALIZATION,
+
+                'submitted_by' => $request->user()->id,
+
+                'submitted_at' => $submittedAt,
+
+                'work_completed_at' => $workCompletedAt,
+
+                'status' => CompletionApproval::STATUS_PENDING,
+
+                'completion_notes' =>
+                    $validated['completion_notes'] ?? null,
+
+            ]);
+
+
+            // ==========================================
+            // 7. UPDATE TICKET STATUS
+            // ==========================================
+
+            $lockedTicket->update([
+
+                'status' => 'Pending',
+
+                'date_finish' => null,
+
+                'lama_pengerjaan' => null,
+
+                'edited_by' => $request->user()->id,
+
+            ]);
+
+
+            // ==========================================
+            // 8. NOTIFY APPROVERS
+            // ==========================================
+
+            $approval->load([
+                'visit.outlet',
+                'ticket.outlet',
+                'submitter',
+                'reviewer',
+            ]);
+
+            $approvers = User::role([
+                'admin1',
+                'superadmin',
+            ], 'web')
+                ->get()
+                ->filter(
+                    fn ($user) =>
+                        $user->canReviewCompletionRequest()
+                );
+
+            foreach ($approvers as $approver) {
+
+                $approver->notify(
+                    new CompletionApprovalNotification(
+                        $approval
+                    )
+                );
+
+            }
+
+        });
+
+
+        return redirect()
+            ->route('tickets.edit', $ticket->id)
+            ->with(
+                'success',
+                'Final completion submitted successfully. Waiting for approval.'
+            );
+
     }
 
     /**

@@ -86,6 +86,7 @@ Route::middleware('guest')->group(function () {
 // APPROVAL
 Route::middleware(['auth', 'role:admin1|superadmin', 'permission:review completion,web',])->prefix('completion-approvals')->name('completion-approvals.')->group(function () {
     Route::get('/', [CompletionApprovalController::class, 'index'])->name('index');
+    Route::get('/ready', [CompletionApprovalController::class, 'ready'])->name('ready');
     Route::get('/{approval}', [CompletionApprovalController::class, 'show'])->name('show');
     Route::post('/{approval}/approve', [CompletionApprovalController::class, 'approve'])->name('approve');
     Route::post('/{approval}/reject', [CompletionApprovalController::class, 'reject'])->name('reject');
@@ -119,6 +120,8 @@ Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.
         Route::put('/ticket/{id}', [TicketController::class, 'update'])->name('tickets.update');
         Route::post('/ticket/store', [TicketController::class, 'store'])->name('tickets.store');
         Route::delete('/ticket/images/{id}', [TicketController::class, 'destroyImage'])->name('ticket.images.destroy');
+
+        Route::post('/ticket/{ticket}/final-completion', [TicketController::class, 'submitFinalCompletion'])->name('tickets.submit-final-completion');
 
         Route::get('/visits/create', [VisitController::class, 'create'])->name('visits.create');
         Route::post('/visits/store', [VisitController::class, 'store'])->name('visits.store');

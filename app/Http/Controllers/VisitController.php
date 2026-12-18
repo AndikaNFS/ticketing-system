@@ -157,6 +157,25 @@ class VisitController extends Controller
                 }
             }
 
+            if (
+                in_array($ticket->status, [
+                    'Pending',
+                    'Done',
+                    'Cancel',
+                ], true)
+
+                || $ticket->hasPendingCompletionApproval()
+            ) {
+
+                throw ValidationException::withMessages([
+
+                    'ticket_id' =>
+                        'Cannot create a visit for a pending or closed ticket.',
+
+                ]);
+
+            }
+
             return Visit::create([
                 'pic' => $request->pic,
                 'employee_id' => $request->employee_id,
@@ -310,11 +329,26 @@ class VisitController extends Controller
                     ->keyBy('id');
 
                 foreach ($tickets as $linkedTicket) {
-                    if ($linkedTicket->status === 'Pending') {
+
+                    if (
+                        in_array($linkedTicket->status, [
+                            'Pending',
+                            'Done',
+                            'Cancel',
+                        ], true)
+
+                        || $linkedTicket->hasPendingCompletionApproval()
+                    ) {
+
                         throw ValidationException::withMessages([
-                            'ticket_id' => 'The linked ticket is waiting for approval.',
+
+                            'ticket_id' =>
+                                'The linked ticket is pending approval or already closed.',
+
                         ]);
+
                     }
+
                 }
 
                 if (!empty($validated['ticket_id'])) {

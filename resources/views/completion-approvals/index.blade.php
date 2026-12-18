@@ -36,6 +36,7 @@
                 </div>
             @endif
 
+            @include('completion-approvals.partials.navigation')
 
             {{-- Summary Cards --}}
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">

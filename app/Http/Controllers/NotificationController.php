@@ -108,7 +108,7 @@ class NotificationController extends Controller
 
             if ($status === 'Pending') {
 
-                if (!$user->canReviewCompletionRequest()) {
+                if (!$user->canReviewCompletionApproval()) {
 
                     return redirect()
                         ->route('notifications.index')
@@ -144,7 +144,15 @@ class NotificationController extends Controller
                 );
 
                 // Ticket Only
-                if ($approval->isTicketOnly() && $approval->ticket) {
+                if (
+                    (
+                        $approval->isTicketOnly()
+
+                        || $approval->isLinkedTicketFinalization()
+                    )
+
+                    && $approval->ticket
+                ) {
 
                     return redirect()->route(
                         'tickets.detail',

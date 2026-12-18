@@ -44,6 +44,14 @@
                 $approval->reviewed_at?->format('d M Y H:i') ?? '-',
 
         ];
+
+        if ($approval->isLinkedTicketFinalization()) {
+
+            $information['Work Completed At'] =
+                $approval->work_completed_at?->format('d M Y H:i')
+                ?? '-';
+
+        }
     @endphp
 
     <div class="py-8">
@@ -772,6 +780,35 @@
 
                             </div>
 
+                            @elseif ($approval->isLinkedTicketFinalization())
+
+                                <div class="p-4 rounded-lg text-sm
+                                            bg-green-50 text-green-800
+                                            dark:bg-gray-800 dark:text-green-400">
+
+                                    <p class="font-semibold mb-2">
+
+                                        Finalize Linked Ticket
+
+                                    </p>
+
+                                    <ul class="list-disc pl-5 space-y-1">
+
+                                        <li>Approval status becomes Approved.</li>
+
+                                        <li>Ticket status becomes Done.</li>
+
+                                        <li>Existing Visit statuses remain unchanged.</li>
+
+                                        <li>
+                                            Finish Date:
+                                            {{ $approval->work_completed_at?->format('d M Y H:i') ?? '-' }}
+                                        </li>
+
+                                    </ul>
+
+                                </div>
+
                         @elseif ($approval->isTicketOnly())
 
                             <div class="p-4 rounded-lg text-sm
@@ -890,7 +927,7 @@
                                         bg-red-50 text-red-800
                                         dark:bg-gray-800 dark:text-red-400">
 
-                                @if ($approval->isTicketOnly())
+                                @if ($approval->isTicketOnly() || $approval->isLinkedTicketFinalization())
 
                                     The ticket will return to InProgress.
 

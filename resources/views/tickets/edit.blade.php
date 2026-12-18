@@ -182,8 +182,78 @@
     </div>
 
 
+@if (
+    auth()->user()->canSubmitCompletionRequest()
+    && $ticket->canSubmitLinkedFinalization()
+)
 
-        
+    <div class="mt-5 p-4 rounded-lg border
+                border-green-200 bg-green-50
+                dark:bg-gray-800 dark:border-green-800">
+
+        <div class="flex flex-wrap items-center
+                    justify-between gap-4">
+
+            <div>
+
+                <h3 class="font-semibold text-green-800
+                           dark:text-green-400">
+
+                    Ready for Final Completion
+
+                </h3>
+
+                <p class="mt-1 text-sm text-gray-600
+                          dark:text-gray-300">
+
+                    All required visits have been completed.
+                    You can now submit this ticket for
+                    final completion approval.
+
+                </p>
+
+            </div>
+
+            @if ($ticket->start_date)
+
+                <button
+                    type="button"
+                    data-modal-target="finalCompletionModal-{{ $ticket->id }}"
+                    data-modal-toggle="finalCompletionModal-{{ $ticket->id }}"
+                    class="px-4 py-2.5 text-sm font-medium
+                           rounded-lg text-white bg-green-600
+                           hover:bg-green-700"
+                >
+
+                    Submit Final Completion
+
+                </button>
+
+            @else
+
+                <p class="text-sm text-orange-600
+                          dark:text-orange-400">
+
+                    Please save the Start Date first.
+
+                </p>
+
+            @endif
+
+        </div>
+
+    </div>
+
+    @if ($ticket->start_date)
+
+        @include('tickets.partials.final-completion-modal', [
+            'ticket' => $ticket
+        ])
+
+    @endif
+
+@endif
+    
 <form action="{{ isset($ticket) ? route('tickets.update', $ticket->id) : route('tickets.store') }}" id="ticketForm" method="post" enctype="multipart/form-data" class="max-w-md mx-auto mt-10 p-2">
     
     @csrf
