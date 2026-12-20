@@ -39,7 +39,14 @@ class VisitController extends Controller
         $endDate    = $request->input('end_date');
         $outlet_id  = $request->input('outlet_id');
         $employee_id    = $request->input('employee_id');
-        $tickets = Ticket::orderBy('created_at', 'desc')->get();
+        // $tickets = Ticket::orderBy('created_at', 'desc')->get();
+        $tickets = Ticket::query()
+            ->whereIn('status', ['Open','InProgress'])
+            ->whereDoesntHave('completionApprovals', function ($query) {
+                $query->where('status', 'Pending');
+            })
+            ->orderByDesc('id')
+            ->get();
 
 
         
@@ -110,8 +117,15 @@ class VisitController extends Controller
      */
     public function create(Request $request)
     {
-        $tickets = Ticket::orderBy('created_at', 'desc')->get();
+        // $tickets = Ticket::orderBy('created_at', 'desc')->get();
         // $outlets = Outlet::whereNotIn('id',[22, 23, 24])->orderBy('name')->get();
+        $tickets = Ticket::query()
+            ->whereIn('status', ['Open','InProgress'])
+            ->whereDoesntHave('completionApprovals', function ($query) {
+                $query->where('status', 'Pending');
+            })
+            ->orderByDesc('id')
+            ->get();
         $outlets = Outlet::whereNotIn('id',[22, 40, 41])->orderBy('name')->get();
         $employees = Employee::where('name', '!=', 'All')->get();
         $employees = Employee::active()
@@ -155,26 +169,27 @@ class VisitController extends Controller
                         'ticket_id' => 'Cannot create a visit for a pending or closed ticket.',
                     ]);
                 }
+                
+                if (
+                    in_array($ticket->status, [
+                        'Pending',
+                        'Done',
+                        'Cancel',
+                    ], true)
+    
+                    || $ticket->hasPendingCompletionApproval()
+                ) {
+    
+                    throw ValidationException::withMessages([
+    
+                        'ticket_id' =>
+                            'Cannot create a visit for a pending or closed ticket.',
+    
+                    ]);
+    
+                }
             }
 
-            if (
-                in_array($ticket->status, [
-                    'Pending',
-                    'Done',
-                    'Cancel',
-                ], true)
-
-                || $ticket->hasPendingCompletionApproval()
-            ) {
-
-                throw ValidationException::withMessages([
-
-                    'ticket_id' =>
-                        'Cannot create a visit for a pending or closed ticket.',
-
-                ]);
-
-            }
 
             return Visit::create([
                 'pic' => $request->pic,
@@ -244,7 +259,14 @@ class VisitController extends Controller
         $outlets = Outlet::whereNotIn('id', [22, 40, 41])->orderBy('name')->get();
         $employees = Employee::active()->get();
         // $employees = Employee::all()->where('name', '!=', 'All');
-        $tickets = Ticket::orderBy('created_at', 'desc')->get();
+        // $tickets = Ticket::orderBy('created_at', 'desc')->get();
+        $tickets = Ticket::query()
+            ->whereIn('status', ['Open','InProgress'])
+            ->whereDoesntHave('completionApprovals', function ($query) {
+                $query->where('status', 'Pending');
+            })
+            ->orderByDesc('id')
+            ->get();
         // $specialOutlet = Outlet::find(22);
 
          // Cek apakah ini edit pertama kali

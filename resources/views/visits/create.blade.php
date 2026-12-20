@@ -51,7 +51,9 @@
                             @foreach ($tickets as $ticket)
                                 <option
                                     class="bg-gray-600 dark:bg-gray-100 dark:hover:bg-gray-700 hover:bg-gray-300 text-black dark:text-gray-500" 
-                                    value="{{ $ticket->id }}">{{ $ticket->ticketing }} - {{ $ticket->problem }}
+                                    value="{{ $ticket->id }}">
+                                    @selected((string) old('ticket_id') === (string) $ticket->id)
+                                    {{ $ticket->ticketing }} - {{ $ticket->problem }}
                             </option>
                             @endforeach
                         </select>
