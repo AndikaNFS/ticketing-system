@@ -94,9 +94,9 @@
                             {{-- Image Information --}}
                             <div class="p-3 bg-gray-50 dark:bg-gray-700">
 
-                                <p class="text-xs text-gray-500 dark:text-gray-300 truncate">
+                                {{-- <p class="text-xs text-gray-500 dark:text-gray-300 truncate">
                                     {{ basename($image->image_path) }}
-                                </p>
+                                </p> --}}
 
                                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
                                     Outlet: {{ $image->outlet->name ?? '-' }}

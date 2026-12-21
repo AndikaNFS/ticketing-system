@@ -172,19 +172,28 @@ class AssetController extends Controller
             });
         }
 
-        $query->when($search, function ($query, $search) {
+       $query->when($search, function ($query, $search) {
+            $search = trim($search);
+
             $query->where(function ($q) use ($search) {
+
+                // Search berdasarkan tabel assets
                 $q->where('serial_number', 'like', "%{$search}%")
                     ->orWhere('asset_number', 'like', "%{$search}%")
+                    ->orWhere('placement', 'like', "%{$search}%")
+
+                    // Search berdasarkan tabel inventories
                     ->orWhereHas('inventory', function ($inventoryQuery) use ($search) {
-                        $inventoryQuery->where('device', 'like', "%{$search}%")
-                            ->orWhere('brand', 'like', "%{$search}%")
-                            ->orWhere('placement', 'like', "%{$search}%")
-                            ->orWhere('type', 'like', "%{$search}%");
+                        $inventoryQuery->where(function ($q) use ($search) {
+                            $q->where('device', 'like', "%{$search}%")
+                                ->orWhere('brand', 'like', "%{$search}%")
+                                ->orWhere('type', 'like', "%{$search}%")
+                                ->orWhere('placement', 'like', "%{$search}%");
+                        });
                     });
+
             });
         });
-
         $assets = $query
             ->orderByDesc('id')
             ->paginate($perPage)
