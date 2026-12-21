@@ -1,4 +1,5 @@
 import './bootstrap';
+import './asset-scan.js';
 import 'flowbite';
 
 import Alpine from 'alpinejs';

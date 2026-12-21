@@ -6,19 +6,25 @@
                 <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200">
                     Edit Asset
                 </h2>
-    
+
                 <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
                     Edit asset information
                 </p>
             </div>
-    
+
             <a href="{{ route('assets.show', $asset) }}"
                class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700">
                 ← Back
             </a>
         </div>
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
+            @if (session('success'))
+                <div role="status" class="rounded-lg bg-green-100 text-green-800 p-4">{{ session('success') }}</div>
+            @endif
+            @if (session('error'))
+                <div role="alert" class="rounded-lg bg-red-100 text-red-800 p-4">{{ session('error') }}</div>
+            @endif
             {{-- Error Validation --}}
             @if ($errors->any())
                 <div class="p-4 mb-6 text-sm text-red-800 rounded-lg bg-red-50 dark:bg-gray-800 dark:text-red-400"
@@ -38,6 +44,27 @@
             @endif
 
 
+            <div class="flex flex-wrap gap-2">
+                <a href="#asset-photos" class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700">
+                    Manage Photos
+                </a>
+            @if (!in_array($asset->status, ['Repair', 'Lost', 'Disposed']))
+                <a
+                href="{{ route('assets.repairs.create', $asset) }}"
+                class="inline-flex items-center px-4 py-2 text-sm font-medium text-white
+                    bg-red-600 rounded-lg hover:bg-red-700"
+                >
+                Start Repair
+                </a>
+            @endif
+            @if (!in_array($asset->status, ['Repair', 'Lost', 'Disposed']))
+                <a href="{{ route('assets.asset-transfers.create', $asset) }}"
+                class="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700">
+                Transfer Asset
+                </a>
+            @endif
+            </div>
+            <p class="text-sm text-gray-500 dark:text-gray-400">Save changes before uploading photos, transferring this asset or starting a repair.</p>
             {{-- Asset Information --}}
             <div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg dark:bg-blue-900/20 dark:border-blue-800">
 
@@ -179,33 +206,6 @@
 
 
                         {{-- Asset Number --}}
-                        {{-- <div>
-                            <label for="asset_number"
-                                   class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">
-                                Asset Number
-                            </label>
-
-                            <input
-                                type="text"
-                                id="asset_number"
-                                name="asset_number"
-                                value="{{ old('asset_number', $asset->asset_number) }}"
-                                placeholder="Enter the asset number, if available"
-                                maxlength="150"
-                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
-                            >
-
-                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                Leave blank if the asset does not have an asset number.
-                            </p>
-
-                            @error('asset_number')
-                                <p class="mt-1 text-sm text-red-600 dark:text-red-400">
-                                    {{ $message }}
-                                </p>
-                            @enderror
-                        </div> --}}
-
                         {{-- Asset Number --}}
                         <div>
                             <label for="asset_number"
@@ -243,7 +243,7 @@
                             </p>
 
                             <p id="assetNumberMessage" class="mt-1 text-sm"></p>
-                            
+
 
                             @error('asset_number')
                                 <p class="mt-1 text-sm text-red-600">
@@ -268,7 +268,7 @@
                             >
 
                                 <option value="">
-                                     Select Status 
+                                     Select Status
                                 </option>
 
                                 <option value="Available"
@@ -315,7 +315,7 @@
                         <div>
                             <label for="placement"
                                    class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">
-                                Placement
+                                Placement/User
                             </label>
 
                             <input
@@ -334,6 +334,31 @@
                                 </p>
                             @enderror
                         </div>
+
+
+                        {{-- Assigned User --}}
+                        {{-- <div>
+                            <label for="assigned_user_name"
+                                   class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">
+                                Assigned User
+                            </label>
+
+                            <input
+                                type="text"
+                                id="assigned_user_name"
+                                name="assigned_user_name"
+                                value="{{ old('assigned_user_name', $asset->assigned_user_name) }}"
+                                placeholder="Example: Budi Santoso"
+                                maxlength="255"
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
+                            >
+
+                            @error('assigned_user_name')
+                                <p class="mt-1 text-sm text-red-600 dark:text-red-400">
+                                    {{ $message }}
+                                </p>
+                            @enderror
+                        </div> --}}
 
 
                         {{-- Entry Date --}}
@@ -404,6 +429,9 @@
 
             </div>
 
+            <div id="asset-photos" class="scroll-mt-24">
+                @include('inventory.assets.asset-photos', ['managePhotos' => true])
+            </div>
         </div>
     </div>
     <script>

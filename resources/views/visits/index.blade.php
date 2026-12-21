@@ -175,7 +175,10 @@
                                     <td class="px-4 py-2">{{ $visit->outlet?->name ?? '-' }}</td>
                                     <td class="px-4 py-2">
                                         @if (isset($visit->ticket->ticketing))
-                                        {{ $visit->ticket->ticketing }}
+                                        <a href="{{route ('tickets.detail', $visit->ticket_id)}}" class="hover:text-blue-300">
+                                            {{ $visit->ticket->ticketing }}
+
+                                        </a>
                                         @else
                                         <p class="text-gray-400">No Ticketing</p>
                                         @endif

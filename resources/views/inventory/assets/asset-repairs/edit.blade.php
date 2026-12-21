@@ -131,64 +131,112 @@
                     @csrf
                     @method('PUT')
 
-                    <div class="flex justify-between">
+                    {{-- Repair Dates & Duration --}}
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-5">
+
+                        {{-- Start Date --}}
                         <div>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">
+                            <label for="repair_date"
+                                class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">
                                 Start Date
-                            </p>
+                            </label>
 
-                            <p class="mt-1 font-medium text-gray-900 dark:text-white">
-                                {{ $repair->repair_date?->format('d-m-Y H:i') ?? '-' }}
-                            </p>
+                            <input type="datetime-local"
+                                name="repair_date"
+                                id="repair_date"
+                                value="{{ old('repair_date', $repair->repair_date?->format('Y-m-d\TH:i')) }}"
+                                required
+                                class="w-full rounded-lg text-sm font-medium
+                                        border-gray-300 dark:border-gray-600
+                                        dark:bg-gray-700 dark:text-white">
+
+                            @error('repair_date')
+                                <p class="mt-1 text-xs text-red-600">
+                                    {{ $message }}
+                                </p>
+                            @enderror
                         </div>
 
-
+                        {{-- Completion Date --}}
                         <div>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">
+                            <label for="completed_at"
+                                class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">
                                 Completion Date
-                            </p>
+                            </label>
 
-                            
-                            <p class="mt-1 font-medium text-gray-900 dark:text-white">
-                                {{ $repair->completed_at?->format('d-m-Y H:i') ?? '-' }}
-                            </p>
+                            <input type="datetime-local"
+                                name="completed_at"
+                                id="completed_at"
+                                value="{{ old('completed_at', $repair->completed_at?->format('Y-m-d\TH:i')) }}"
+                                @disabled($repair->status !== 'Completed')
+                                @required($repair->status === 'Completed')
+                                class="w-full rounded-lg text-sm font-medium
+                                        border-gray-300 dark:border-gray-600
+                                        dark:bg-gray-700 dark:text-white
+                                        disabled:opacity-50 disabled:cursor-not-allowed">
 
-                        </div>
-                        {{-- <div> --}}
-                            @if ($repair->completed_at && $repair->repair_date)
-                                @php
-                                    $totalMinutes = $repair->repair_date->diffInMinutes($repair->completed_at);
-                                    $days = intdiv($totalMinutes, 1440);
-                                    $hours = intdiv($totalMinutes % 1440, 60);
-                                    $minutes = $totalMinutes % 60;
-                                @endphp
-    
-                                    <div>
-                                        <p class="text-sm text-gray-500 dark:text-gray-400">
-                                            Repair Duration
-                                        </p>
-    
-                                        <p class="mt-1 font-medium text-gray-900 dark:text-white">
-                                            @if ($days > 0)
-                                                {{ $days }} day
-                                            @endif
-    
-                                            @if ($hours > 0)
-                                                {{ $hours }} hour
-                                            @endif
-    
-                                            @if ($minutes > 0)
-                                                {{ $minutes }} minute
-                                            @endif
-    
-                                            @if ($days === 0 && $hours === 0 && $minutes === 0)
-                                                Less than 1 minute
-                                            @endif
-                                        </p>
-                                    </div>
-    
+                            @error('completed_at')
+                                <p class="mt-1 text-xs text-red-600">
+                                    {{ $message }}
+                                </p>
+                            @enderror
+
+                            @if ($repair->status !== 'Completed')
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    Repair has not been completed.
+                                </p>
                             @endif
-                        {{-- </div> --}}
+                        </div>
+
+                        {{-- Repair Duration --}}
+                        <div>
+                            <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">
+                                Repair Duration
+                            </label>
+
+                            <div class="px-3 py-2 rounded-lg border border-gray-200
+                                        bg-gray-100 dark:bg-gray-900 dark:border-gray-700">
+
+                                <p class="text-sm font-medium text-gray-900 dark:text-white">
+
+                                    @if ($repair->completed_at && $repair->repair_date)
+
+                                        @php
+                                            $totalMinutes = max(0, (int) $repair->repair_date
+                                                ->diffInMinutes($repair->completed_at));
+
+                                            $days = intdiv($totalMinutes, 1440);
+                                            $hours = intdiv($totalMinutes % 1440, 60);
+                                            $minutes = $totalMinutes % 60;
+                                        @endphp
+
+                                        @if ($days > 0)
+                                            {{ $days }} day(s)
+                                        @endif
+
+                                        @if ($hours > 0)
+                                            {{ $hours }} hour(s)
+                                        @endif
+
+                                        @if ($minutes > 0)
+                                            {{ $minutes }} minute(s)
+                                        @endif
+
+                                        @if ($totalMinutes === 0)
+                                            Less than 1 minute
+                                        @endif
+
+                                    @else
+                                        In Progress
+                                    @endif
+
+                                </p>
+                            </div>
+
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                Duration recalculated after saving.
+                            </p>
+                        </div>
 
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">

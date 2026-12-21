@@ -31,58 +31,98 @@
             
             <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-lg p-6">
                 {{-- Filter Outlet & Search Asset --}}
-                <form action="{{ route('assets.index') }}" method="GET" class="mb-6">
-                    <div class="flex flex-col md:flex-row gap-3">
-    
-                        {{-- Outlet Dropdown --}}
-                        <select
-                            name="outlet_id"
-                            id="outletFilter"
-                            {{-- onchange="this.form.submit()" --}}
+                {{-- Filter & Search --}}
+                <div class="mb-5 rounded-xl border border-gray-200 bg-white p-4
+                            shadow-sm dark:border-gray-700 dark:bg-gray-800">
 
-                            class="w-full md:w-64 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                        >
-                            <option value="">All Site</option>
-    
-                            @foreach ($outlets as $outlet)
-                                <option
-                                    value="{{ $outlet->id }}"
-                                    {{ (string) $outletId === (string) $outlet->id ? 'selected' : '' }}
+                    <div class="grid grid-cols-1 gap-3
+                                md:grid-cols-12 md:items-end">
+
+                        {{-- Filter Outlet --}}
+                        <div class="min-w-0 md:col-span-4 lg:col-span-3">
+
+                            <form action="{{ route('assets.index') }}" method="GET">
+
+                                <label for="outletFilter"
+                                    class="mb-2 block text-sm font-medium
+                                        text-gray-700 dark:text-gray-300">
+                                    Filter Site
+                                </label>
+
+                                <select
+                                    name="outlet_id"
+                                    id="outletFilter"
+                                    class="h-11 w-full rounded-lg border-gray-300
+                                        text-sm dark:border-gray-600
+                                        dark:bg-gray-700 dark:text-white"
                                 >
-                                    {{ $outlet->name }}
-                                </option>
-                            @endforeach
-                        </select>
-    
-                        {{-- Search Asset --}}
-                        <input
-                            type="text"
-                            name="search"
-                            value="{{ $search ?? '' }}"
-                            placeholder="Serial Number / Asset Number..."
-                            class="w-full md:w-80 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                        >
-    
-                        <button
-                            type="submit"
-                            class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                        >
-                            <svg class="w-6 h-6 text-gray-800 dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
-                                <path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="m21 21-3.5-3.5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/>
-                                </svg>
-    
-                        </button>
-    
+                                    <option value="">All Site</option>
+
+                                    @foreach ($outlets as $outlet)
+                                        <option
+                                            value="{{ $outlet->id }}"
+                                            @selected((string) $outletId === (string) $outlet->id)
+                                        >
+                                            {{ $outlet->name }}
+                                        </option>
+                                    @endforeach
+
+                                </select>
+
+                                {{-- Pertahankan Search saat filter outlet --}}
+                                <input type="hidden"
+                                    name="search"
+                                    value="{{ $search ?? '' }}">
+
+                            </form>
+
+                        </div>
+
+                        {{-- Search Asset & Scan Barcode --}}
+                        <div class="min-w-0 md:col-span-6 lg:col-span-7">
+
+                            <label for="assetSearch"
+                                class="mb-2 block text-sm font-medium
+                                    text-gray-700 dark:text-gray-300">
+                                Search Asset
+                            </label>
+
+                            @include('inventory.assets.scan-search')
+
+                        </div>
+
                         {{-- Reset Filter --}}
-                        <a
-                            href="{{ route('assets.index') }}"
-                            class="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 text-center"
-                        >
-                            Reset
-                        </a>
-    
+                        <div class="md:col-span-2 lg:col-span-2">
+
+                            <a href="{{ route('assets.index') }}"
+                            class="inline-flex h-11 w-full items-center justify-center
+                                    gap-2 rounded-lg bg-gray-500 px-4
+                                    text-sm font-medium text-white
+                                    transition-colors duration-200
+                                    hover:bg-gray-600
+                                    dark:bg-gray-600 dark:hover:bg-gray-500">
+
+                                <svg class="h-5 w-5"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    fill="none"
+                                    viewBox="0 0 24 24"
+                                    stroke="currentColor"
+                                    stroke-width="2">
+
+                                    <path stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/>
+                                </svg>
+
+                                Reset
+
+                            </a>
+
+                        </div>
+
                     </div>
-                </form>
+
+                </div>
 
                 {{-- ========================================= --}}
                 {{-- SEARCH RESULT --}}

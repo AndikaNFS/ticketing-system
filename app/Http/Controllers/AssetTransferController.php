@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Asset;
 use App\Models\Outlet;
 use App\Models\InventoryTransfer;
+use App\Services\AssetPlacementTransfer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -127,17 +128,19 @@ class AssetTransferController extends Controller
             $fromOutletId = $lockedAsset->outlet_id;
 
             // Save riawat transfer
-            InventoryTransfer::create([
-                'inventory_id' => $lockedAsset->inventory_id,
-                'asset_id' => $lockedAsset->id,
-                'from_outlet_id' => $fromOutletId,
-                'to_outlet_id' => $validated['to_outlet_id'],
-                'quantity' => 1,
-                'transfer_date' => $validated['transfer_date'],
-                'status' => 'completed',
-                'description' => $validated['description'] ?? null,
-                'created_by' => auth()->id(),
-            ]);
+            // InventoryTransfer::create([
+            //     'inventory_id' => $lockedAsset->inventory_id,
+            //     'asset_id' => $lockedAsset->id,
+            //     'from_outlet_id' => $fromOutletId,
+            //     'to_outlet_id' => $validated['to_outlet_id'],
+            //     'quantity' => 1,
+            //     'transfer_date' => $validated['transfer_date'],
+            //     'status' => 'completed',
+            //     'description' => $validated['description'] ?? null,
+            //     'created_by' => auth()->id(),
+            // ]);
+
+            AssetPlacementTransfer::moveLocked($lockedAsset, $validated, 'completed');
 
             // Update the asset location.
             $lockedAsset->update([
@@ -248,26 +251,29 @@ class AssetTransferController extends Controller
                     );
                 }
 
-
                 foreach ($assets as $asset) {
-                    // Update current asset location
-                    $asset->update([
-                        'outlet_id' => $toOutletId,
-                    ]);
-
-                    // Create transfer history
-                    InventoryTransfer::create([
-                        'inventory_id' => $asset->inventory_id,
-                        'asset_id' => $asset->id,
-                        'from_outlet_id' => $fromOutletId,
-                        'to_outlet_id' => $toOutletId,
-                        'quantity' => 1,
-                        'transfer_date' => $validated['transfer_date'],
-                        'status' => 'Completed',
-                        'description' => $validated['description'] ?? null,
-                        'created_by' => auth()->id(),
-                    ]);
+                    AssetPlacementTransfer::moveLocked($asset, $validated, 'Completed');
                 }
+
+                // foreach ($assets as $asset) {
+                //     // Update current asset location
+                //     $asset->update([
+                //         'outlet_id' => $toOutletId,
+                //     ]);
+
+                //     // Create transfer history
+                //     InventoryTransfer::create([
+                //         'inventory_id' => $asset->inventory_id,
+                //         'asset_id' => $asset->id,
+                //         'from_outlet_id' => $fromOutletId,
+                //         'to_outlet_id' => $toOutletId,
+                //         'quantity' => 1,
+                //         'transfer_date' => $validated['transfer_date'],
+                //         'status' => 'Completed',
+                //         'description' => $validated['description'] ?? null,
+                //         'created_by' => auth()->id(),
+                //     ]);
+                // }
             });
             
             return redirect()->route('assets.outlet', ['outlet'=> $validated['to_outlet_id']])->with('success', 'Selected assets have been transferred successfully.');

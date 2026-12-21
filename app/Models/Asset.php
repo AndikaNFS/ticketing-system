@@ -16,6 +16,7 @@ class Asset extends Model
         'entry_date',
         'import_ref',
         'description',
+        'assigned_user_name',
     ];
 
     protected $casts = [

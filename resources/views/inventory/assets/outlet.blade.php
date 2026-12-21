@@ -219,14 +219,21 @@
                         </div>
 
                         {{-- Filter & Search --}}
-                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                        <div class="">
 
                             {{-- Category Filter --}}
-                            <form action="{{ url()->current() }}" method="GET">
-                                <select name="category_id"
+                            @php
+                                $isWarehouse = request()->routeIs('assets.warehouse');
+                            @endphp
+                            <form action="{{ $isWarehouse
+                                    ? route('assets.warehouse', $outlet->id)
+                                    : route('assets.outlet', $outlet->id) }}" 
+                                    method="GET" class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                                <div class="">
+                                    <select name="category_id"
                                         onchange="this.form.submit()"
-                                        class="w-full rounded-lg border border-gray-300
-                                            bg-white px-3 py-2.5 text-sm
+                                        class="w-full rounded-lg px-4 py-2.5 border-gray-300
+                                            bg-white text-sm
                                             dark:border-gray-600 dark:bg-gray-700 dark:text-white">
 
                                     <option value="">All Category</option>
@@ -239,44 +246,59 @@
                                     @endforeach
 
                                 </select>
-                            </form>
 
-                            {{-- Search --}}
-                            <form action="{{ route('assets.outlet', $outlet) }}"
-                                method="GET"
-                                class="md:col-span-1 lg:col-span-2">
+                                </div>
+                                <select
+                                    name="source_outlet_id"
+                                    onchange="this.form.submit()"
+                                    class="w-full rounded-lg px-4 py-2.5 border-gray-300
+                                        bg-white text-sm
+                                        dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                >
+                                    <option value="">All Source Site</option>
 
+                                    @foreach ($sourceOutlets as $sourceOutlet)
+                                        <option
+                                            value="{{ $sourceOutlet->id }}"
+                                            {{ request('source_outlet_id') == $sourceOutlet->id ? 'selected' : '' }}
+                                        >
+                                            {{ $sourceOutlet->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
                                 <div class="flex w-full gap-2">
-
+    
                                     <input type="text"
                                         name="search"
                                         value="{{ $search ?? '' }}"
                                         placeholder="Search Asset Number, Serial Number, Device..."
                                         class="min-w-0 flex-1 rounded-lg border border-gray-300
-                                                bg-white px-3 py-2.5 text-sm
+                                                bg-white  text-sm
                                                 dark:border-gray-600 dark:bg-gray-700
                                                 dark:text-white">
-
+    
                                     <button type="submit"
                                             class="inline-flex shrink-0 items-center justify-center
                                                 rounded-lg bg-blue-600 px-4 py-2.5
                                                 text-white hover:bg-blue-700">
-
+    
                                         <svg class="w-6 h-6 text-gray-800 dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
                                         <path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="m21 21-3.5-3.5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/>
                                         </svg>
-
+    
                                     </button>
-
+    
                                     @if ($search)
-                                        <a href="{{ route('assets.outlet', $outlet) }}"
+                                        <a href="{{ $isWarehouse
+                                    ? route('assets.warehouse', $outlet->id)
+                                    : route('assets.outlet', $outlet->id) }}"
                                         class="inline-flex shrink-0 items-center justify-center
                                                 rounded-lg bg-gray-500 px-4 py-2.5
                                                 text-sm text-white hover:bg-gray-600">
                                             Reset
                                         </a>
                                     @endif
-
+    
                                 </div>
                             </form>
 
@@ -368,7 +390,7 @@
                                     </th>
 
                                     <th class="px-6 py-3">
-                                        Placement
+                                        Placement/User
                                     </th>
 
                                     <th class="px-6 py-3">

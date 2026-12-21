@@ -99,7 +99,7 @@ class AssetController extends Controller
                 'qrCode' => QrCode::format('svg')
                     ->size(180)
                     ->margin(1)
-                    ->generate(route('assets.show', $asset->id)),
+                    ->generate((string) $asset->asset_number),
 
                 'barcode' => $asset->asset_number
                     ? $barcodeGenerator->getBarcode(
@@ -179,6 +179,7 @@ class AssetController extends Controller
                     ->orWhereHas('inventory', function ($inventoryQuery) use ($search) {
                         $inventoryQuery->where('device', 'like', "%{$search}%")
                             ->orWhere('brand', 'like', "%{$search}%")
+                            ->orWhere('placement', 'like', "%{$search}%")
                             ->orWhere('type', 'like', "%{$search}%");
                     });
             });

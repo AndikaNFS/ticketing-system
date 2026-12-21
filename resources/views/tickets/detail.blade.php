@@ -1,609 +1,511 @@
 <x-app-layout>
-    <div class=" grid grid-cols-3 items-center">
-        <div class="relative p-3 ">
-            <a href="{{ route('tickets.index') }}" class="text-white p-3 text-lg m-10 rounded-full  dark:text-gray-700 max-w-min ">
-                <svg class="w-6 h-6 text-gray-800 absolute inset-y-0 left-2 top-3 dark:text-white" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
-                    <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12l4-4m-4 4 4 4"/>
-                </svg>
-    
+    <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+
+        {{-- Page header --}}
+        <header class="mb-6">
+            <a href="{{ route('tickets.index') }}"
+               class="inline-flex items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400">
+                <span aria-hidden="true">&larr;</span>
+                Back to Ticketing
             </a>
 
-        </div>
+            <h1 class="mt-4 text-2xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
+                Ticketing Details
+            </h1>
+        </header>
 
-        <h1 class="text-gray-800  dark:text-gray-100 text-xl md:text-3xl m-5 max-w-md mx-auto text-center">Details Ticketing</h1>
-        
-    </div>
+        @forelse ($ticket as $detail)
+            @php
+                $linkedVisits = $detail->visits;
+                $latestApproval = $detail->completionApprovals->first();
+                $description = trim((string) $detail->description);
 
-    
-@foreach ($ticket as $detail)
-<div class="max-w-xl mx-auto  p-3 ">
-    @if ($detail->visits->isNotEmpty())
+                // Retain the controller's edit record when it is the same ticket.
+                $editedTicket = isset($edit) && (string) $edit->id === (string) $detail->id
+                    ? $edit
+                    : $detail;
 
-        @php
-            $linkedVisits = $detail->visits;
+                $totalVisits = $linkedVisits->count();
+                $cancelledVisits = $linkedVisits->where('status', 'Cancelled')->count();
+                $finishedVisits = $linkedVisits->where('status', 'Finished')->count();
+                $requiredVisits = $totalVisits - $cancelledVisits;
+                $remainingVisits = max(0, $requiredVisits - $finishedVisits);
+                $progress = $requiredVisits > 0
+                    ? round(($finishedVisits / $requiredVisits) * 100)
+                    : 0;
 
-            $totalVisits = $linkedVisits->count();
+                $statusClasses = [
+                    'Open' => 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
+                    'InProgress' => 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                    'Pending' => 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
+                    'Done' => 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
+                    'Finished' => 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
+                    'Reschedule' => 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300',
+                    'Cancel' => 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+                    'Cancelled' => 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+                    'Approved' => 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
+                    'Rejected' => 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+                ];
 
-            $cancelledVisits = $linkedVisits
-                ->where('status', 'Cancelled')
-                ->count();
+                $defaultStatusClass = 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300';
+                $ticketStatusClass = $statusClasses[$detail->status ?? ''] ?? $defaultStatusClass;
+                $approvalStatusClass = $statusClasses[$latestApproval?->status ?? ''] ?? $defaultStatusClass;
+            @endphp
 
-            $finishedVisits = $linkedVisits
-                ->where('status', 'Finished')
-                ->count();
+            <article class="mb-8 space-y-5">
 
-            $requiredVisits =
-                $totalVisits - $cancelledVisits;
+                {{-- Main ticket information --}}
+                <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                    <div class="flex flex-wrap items-start justify-between gap-4 border-b border-gray-200 p-5 dark:border-gray-700 sm:p-6">
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-gray-500 dark:text-gray-400">
+                                Ticketing ID
+                            </p>
+                            <h2 class="mt-1 break-words text-xl font-semibold text-gray-900 dark:text-white sm:text-2xl">
+                                {{ $detail->ticketing ?? '-' }}
+                            </h2>
+                            <p class="mt-1 whitespace-pre-wrap break-words text-sm text-gray-600 dark:text-gray-300"><span class="font-medium">Problem:</span> {{ $detail->problem ?? '-' }}</p>
+                        </div>
 
-            $remainingVisits = max(
-                0,
-                $requiredVisits - $finishedVisits
-            );
+                        <div>
+                            <p class="mb-1 text-xs font-medium text-gray-500 dark:text-gray-400">Ticket Status</p>
+                            <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold {{ $ticketStatusClass }}">
+                                <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>
+                                {{ $detail->status ?? '-' }}
+                            </span>
+                        </div>
+                    </div>
 
-            $progress = $requiredVisits > 0
-                ? round(
-                    ($finishedVisits / $requiredVisits) * 100
-                )
-                : 0;
-        @endphp
+                    <dl class="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
+                        <div class="min-w-0">
+                            <dt class="text-sm text-gray-500 dark:text-gray-400">Outlet</dt>
+                            <dd class="mt-1 break-words font-medium text-gray-900 dark:text-white">
+                                {{ $detail->outlet?->name ?? '-' }}
+                            </dd>
+                        </div>
 
-        <div class="mt-6 mb-6 p-4 sm:p-5 bg-white rounded-lg border border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700">
+                        <div class="min-w-0">
+                            <dt class="text-sm text-gray-500 dark:text-gray-400">IT Name / PIC</dt>
+                            <dd class="mt-1 break-words font-medium text-gray-900 dark:text-white">
+                                {{ $detail->employee?->name ?? '-' }}
+                            </dd>
+                        </div>
 
-            {{-- Header --}}
-            <div class="flex flex-wrap items-center
-                        justify-between gap-2 mb-4">
+                        <div class="min-w-0">
+                            <dt class="text-sm text-gray-500 dark:text-gray-400">Work Duration</dt>
+                            <dd class="mt-1 break-words font-medium text-gray-900 dark:text-white">
+                                {{ filled($detail->lama_pengerjaan) ? $detail->lama_pengerjaan : '-' }}
+                            </dd>
+                        </div>
 
-                <h3 class="text-lg font-semibold
-                        text-gray-900 dark:text-white">
+                        <div class="min-w-0">
+                            <dt class="text-sm text-gray-500 dark:text-gray-400">Start Date</dt>
+                            <dd class="mt-1 font-medium text-gray-900 dark:text-white">
+                                {{ $detail->start_date?->format('d M Y') ?? '-' }}
+                            </dd>
+                            @if ($detail->start_date)
+                                <dd class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                                    {{ $detail->start_date->format('H:i') }}
+                                </dd>
+                            @endif
+                        </div>
 
-                    Visit Completion Progress
+                        <div class="min-w-0">
+                            <dt class="text-sm text-gray-500 dark:text-gray-400">Finish Date</dt>
+                            <dd class="mt-1 font-medium text-gray-900 dark:text-white">
+                                {{ $detail->date_finish?->format('d M Y') ?? '-' }}
+                            </dd>
+                            @if ($detail->date_finish)
+                                <dd class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                                    {{ $detail->date_finish->format('H:i') }}
+                                </dd>
+                            @endif
+                        </div>
 
-                </h3>
+                        <div class="min-w-0">
+                            <dt class="text-sm text-gray-500 dark:text-gray-400">Created At</dt>
+                            <dd class="mt-1 font-medium text-gray-900 dark:text-white">
+                                {{ $detail->created_at?->format('d M Y') ?? '-' }}
+                            </dd>
+                            @if ($detail->created_at)
+                                <dd class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                                    {{ $detail->created_at->format('H:i') }}
+                                </dd>
+                            @endif
+                        </div>
+                    </dl>
 
-                <span class="text-sm text-gray-500
-                            dark:text-gray-400">
+                    {{-- Audit information --}}
+                    <dl class="grid grid-cols-1 gap-4 border-t border-gray-200 bg-gray-50 px-5 py-4 dark:border-gray-700 dark:bg-gray-900/20 sm:grid-cols-3 sm:px-6">
+                        <div class="min-w-0">
+                            <dt class="text-xs text-gray-500 dark:text-gray-400">Created By</dt>
+                            <dd class="mt-1 break-words text-sm font-medium text-gray-800 dark:text-gray-200">
+                                {{ filled($detail->user) ? $detail->user : '-' }}
+                            </dd>
+                        </div>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-gray-500 dark:text-gray-400">Edited By</dt>
+                            <dd class="mt-1 break-words text-sm font-medium text-gray-800 dark:text-gray-200">
+                                {{ $editedTicket->editor?->name ?? '-' }}
+                            </dd>
+                        </div>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-gray-500 dark:text-gray-400">Last Edited</dt>
+                            <dd class="mt-1 text-sm font-medium text-gray-800 dark:text-gray-200">
+                                {{ $editedTicket->updated_at?->format('d M Y H:i') ?? '-' }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
 
-                    {{ $finishedVisits }} of
-                    {{ $requiredVisits }} completed
+                {{-- Description, approval and documentation --}}
+                <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
+                    <div class="min-w-0 space-y-5 lg:col-span-2">
 
-                </span>
+                        <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6">
+                            <h2 class="mb-4 text-base font-semibold text-gray-900 dark:text-white">Description</h2>
 
-            </div>
+                            {{-- Inline content avoids whitespace from Blade indentation. --}}
+                            <div class="min-h-24 whitespace-pre-wrap break-words rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm leading-relaxed text-gray-700 dark:border-gray-600 dark:bg-gray-900/40 dark:text-gray-200">{{ $description !== '' ? $description : '-' }}</div>
+                        </section>
 
+                        {{-- Documentation / Media --}}
+                        <section
+                            class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6"
+                            x-data="{
+                                open: false,
+                                media: '',
+                                isVideo: false,
+                                trigger: null,
+                                openMedia(button) {
+                                    this.trigger = button;
+                                    this.media = button.dataset.mediaUrl;
+                                    this.isVideo = button.dataset.isVideo === 'true';
+                                    this.open = true;
+                                    this.$nextTick(() => this.$refs.closePreview.focus());
+                                },
+                                closeMedia() {
+                                    this.open = false;
+                                    this.media = '';
+                                    this.isVideo = false;
+                                    if (this.trigger) this.trigger.focus();
+                                }
+                            }"
+                            @keydown.escape.window="if (open) closeMedia()"
+                        >
+                            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+                                <h2 class="text-base font-semibold text-gray-900 dark:text-white">Media</h2>
+                                <span class="text-xs text-gray-500 dark:text-gray-400">
+                                    {{ $detail->images->count() }} files
+                                </span>
+                            </div>
 
-            {{-- Progress Bar --}}
-            <div class="mb-5">
+                            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+                                @forelse ($detail->images as $media)
+                                    @php
+                                        $isVideo = strtolower(pathinfo((string) $media->path, PATHINFO_EXTENSION)) === 'mp4';
+                                        $mediaUrl = asset('storage/' . $media->path);
+                                    @endphp
 
-                <div class="flex justify-between mb-2">
+                                    <button
+                                        type="button"
+                                        data-media-url="{{ $mediaUrl }}"
+                                        data-is-video="{{ $isVideo ? 'true' : 'false' }}"
+                                        @click="openMedia($el)"
+                                        aria-label="{{ $isVideo ? 'Preview video' : 'Preview image' }} {{ $loop->iteration }}"
+                                        class="group relative aspect-square w-full overflow-hidden rounded-lg border border-gray-200 bg-gray-100 text-left focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-900"
+                                    >
+                                        @if ($isVideo)
+                                            <video class="h-full w-full object-cover" muted playsinline preload="metadata" aria-hidden="true">
+                                                <source src="{{ $mediaUrl }}" type="video/mp4">
+                                            </video>
+                                            <span class="absolute inset-0 flex items-center justify-center bg-black/20">
+                                                <span class="rounded-full bg-black/60 px-3 py-2 text-sm font-semibold text-white" aria-hidden="true">&#9654;</span>
+                                            </span>
+                                            <span class="absolute bottom-2 right-2 rounded bg-black/70 px-2 py-1 text-xs font-medium text-white">Video</span>
+                                        @else
+                                            <img src="{{ $mediaUrl }}"
+                                                 alt="Ticket documentation {{ $loop->iteration }}"
+                                                 loading="lazy"
+                                                 class="h-full w-full object-cover transition duration-200 group-hover:scale-105">
+                                        @endif
+                                    </button>
+                                @empty
+                                    <div class="col-span-full rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">
+                                        No media attached.
+                                    </div>
+                                @endforelse
+                            </div>
 
-                    <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                            {{-- Read-only image / video preview --}}
+                            <template x-teleport="body">
+                                <div
+                                    x-show="open"
+                                    style="display: none;"
+                                    @click.self="closeMedia()"
+                                    role="dialog"
+                                    aria-modal="true"
+                                    aria-label="Media preview"
+                                    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4"
+                                >
+                                    <div class="relative flex max-h-full w-full max-w-5xl flex-col items-end gap-3">
+                                        <button type="button"
+                                                x-ref="closePreview"
+                                                @click="closeMedia()"
+                                                class="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-white">
+                                            Close <span aria-hidden="true">&times;</span>
+                                        </button>
 
-                        Completion
+                                        <div class="flex w-full justify-center overflow-hidden rounded-lg">
+                                            <template x-if="open && isVideo">
+                                                <video :src="media" controls autoplay playsinline class="max-h-[78vh] max-w-full rounded-lg">
+                                                    Your browser does not support video playback.
+                                                </video>
+                                            </template>
+                                            <template x-if="open && !isVideo">
+                                                <img :src="media" alt="Ticket media preview" class="max-h-[78vh] max-w-full rounded-lg object-contain">
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </section>
+                    </div>
 
-                    </span>
+                    {{-- Latest completion approval --}}
+                    <aside class="min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-6">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <h2 class="text-base font-semibold text-gray-900 dark:text-white">Completion Approval</h2>
 
-                    <span class="text-sm font-semibold
-                                text-green-600">
+                            @if ($latestApproval)
+                                <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold {{ $approvalStatusClass }}">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>
+                                    {{ $latestApproval->status }}
+                                </span>
+                            @endif
+                        </div>
 
-                        {{ $progress }}%
+                        @if ($latestApproval)
+                            <dl class="mt-5 divide-y divide-gray-100 text-sm dark:divide-gray-700">
+                                <div class="space-y-3 pb-4">
+                                    <div>
+                                        <dt class="text-gray-500 dark:text-gray-400">Approval Type</dt>
+                                        <dd class="mt-1 break-words font-medium text-gray-900 dark:text-white">
+                                            {{ $latestApproval->request_kind === 'linked_ticket_finalization' ? 'Linked Ticket Finalization' : ($latestApproval->approval_type ?? '-') }}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt class="text-gray-500 dark:text-gray-400">Visit ID</dt>
+                                        <dd class="mt-1 font-medium text-gray-900 dark:text-white">
+                                            {{ $latestApproval->visit_id ? '#' . $latestApproval->visit_id : '-' }}
+                                        </dd>
+                                    </div>
+                                </div>
 
-                    </span>
+                                <div class="py-4">
+                                    <dt class="text-gray-500 dark:text-gray-400">Submitted By</dt>
+                                    <dd class="mt-1 break-words font-medium text-gray-900 dark:text-white">
+                                        {{ $latestApproval->submitter?->name ?? '-' }}
+                                    </dd>
+                                    <dt class="mt-2 text-xs text-gray-500 dark:text-gray-400">Submitted At</dt>
+                                    <dd class="mt-0.5 text-gray-700 dark:text-gray-300">
+                                        {{ $latestApproval->submitted_at?->format('d M Y H:i') ?? '-' }}
+                                    </dd>
+                                </div>
 
+                                <div class="py-4">
+                                    <dt class="text-gray-500 dark:text-gray-400">Reviewed By</dt>
+                                    <dd class="mt-1 break-words font-medium text-gray-900 dark:text-white">
+                                        {{ $latestApproval->reviewer?->name ?? '-' }}
+                                    </dd>
+                                    <dt class="mt-2 text-xs text-gray-500 dark:text-gray-400">Reviewed At</dt>
+                                    <dd class="mt-0.5 text-gray-700 dark:text-gray-300">
+                                        {{ $latestApproval->reviewed_at?->format('d M Y H:i') ?? '-' }}
+                                    </dd>
+                                </div>
+                            </dl>
+
+                            @if (filled($latestApproval->completion_notes))
+                                <div class="border-t border-gray-100 pt-4 dark:border-gray-700">
+                                    <h3 class="text-sm font-medium text-gray-900 dark:text-white">Completion Notes</h3>
+                                    <p class="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-600 dark:text-gray-300">{{ trim((string) $latestApproval->completion_notes) }}</p>
+                                </div>
+                            @endif
+
+                            @switch ($latestApproval->status)
+                                @case ('Pending')
+                                    <div class="mt-4 rounded-lg bg-purple-50 p-3 text-sm leading-relaxed text-purple-800 dark:bg-purple-900/20 dark:text-purple-300">
+                                        Waiting for approval from an approver.
+                                    </div>
+                                    @break
+
+                                @case ('Approved')
+                                    <div class="mt-4 rounded-lg bg-green-50 p-3 text-sm leading-relaxed text-green-800 dark:bg-green-900/20 dark:text-green-300">
+                                        The completion request has been approved.
+                                        @if ($detail->status === 'InProgress')
+                                            This ticket is still in progress.
+                                        @endif
+                                    </div>
+                                    @break
+
+                                @case ('Rejected')
+                                    <div class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-300">
+                                        <h3 class="font-semibold">Rejection Reason</h3>
+                                        <p class="mt-1 whitespace-pre-wrap break-words leading-relaxed">{{ trim((string) $latestApproval->rejection_reason) !== '' ? trim((string) $latestApproval->rejection_reason) : '-' }}</p>
+                                    </div>
+                                    @break
+                            @endswitch
+                        @else
+                            <p class="mt-4 rounded-lg bg-gray-50 p-4 text-sm text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">
+                                No completion request yet.
+                            </p>
+                        @endif
+                    </aside>
                 </div>
 
-                <div class="w-full bg-gray-200 rounded-full h-3 dark:bg-gray-700">
+                {{-- Linked visits: progress is informational, not ticket completion. --}}
+                <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 p-5 dark:border-gray-700 sm:p-6">
+                        <h2 class="text-base font-semibold text-gray-900 dark:text-white">Visit Completion Progress</h2>
+                        @if ($totalVisits > 0)
+                            <span class="text-sm text-gray-500 dark:text-gray-400">
+                                {{ $finishedVisits }} of {{ $requiredVisits }} required visits completed
+                            </span>
+                        @endif
+                    </div>
 
-                    <div
-                        class="bg-green-500 h-3
-                            rounded-full transition-all"
-                        style="width: {{ $progress }}%"
-                    ></div>
-
-                </div>
-
-            </div>
-
-
-            {{-- Summary --}}
-            <div class="grid grid-cols-3 gap-3 mb-5">
-
-                <div class="p-3 rounded-lg bg-gray-50
-                            dark:bg-gray-700">
-
-                    <p class="text-xs text-gray-500
-                            dark:text-gray-400">
-
-                        Total Visits
-
-                    </p>
-
-                    <p class="mt-1 text-xl font-bold
-                            text-gray-900 dark:text-white">
-
-                        {{ $totalVisits }}
-
-                    </p>
-
-                </div>
-
-                <div class="p-3 rounded-lg bg-green-50
-                            dark:bg-gray-700">
-
-                    <p class="text-xs text-gray-500
-                            dark:text-gray-400">
-
-                        Finished
-
-                    </p>
-
-                    <p class="mt-1 text-xl font-bold
-                            text-green-600">
-
-                        {{ $finishedVisits }}
-
-                    </p>
-
-                </div>
-
-                <div class="p-3 rounded-lg bg-yellow-50
-                            dark:bg-gray-700">
-
-                    <p class="text-xs text-gray-500
-                            dark:text-gray-400">
-
-                        Remaining
-
-                    </p>
-
-                    <p class="mt-1 text-xl font-bold
-                            text-yellow-600">
-
-                        {{ $remainingVisits }}
-
-                    </p>
-
-                </div>
-
-            </div>
-
-
-            {{-- Linked Visits Table --}}
-            <div class="overflow-x-auto">
-
-                <table class="w-full text-sm text-left
-                            text-gray-500
-                            dark:text-gray-400">
-
-                    <thead class="text-xs uppercase
-                                bg-gray-50 text-gray-700
-                                dark:bg-gray-700
-                                dark:text-gray-300">
-
-                        <tr>
-                            <th class="px-3 py-3">Visit</th>
-                            <th class="px-3 py-3">PIC</th>
-                            <th class="px-3 py-3">Date</th>
-                            <th class="px-3 py-3">Status</th>
-                        </tr>
-
-                    </thead>
-
-                    <tbody>
-
-                        @foreach (
-                            $linkedVisits->sortBy('tanggal_visit')
-                            as $linkedVisit
-                        )
-
-                            @php
-                                $visitStatusClass = match (
-                                    $linkedVisit->status
-                                ) {
-                                    'Open' => 'bg-blue-500',
-                                    'InProgress' => 'bg-yellow-500',
-                                    'Pending' => 'bg-purple-500',
-                                    'Finished' => 'bg-green-500',
-                                    'Reschedule' => 'bg-orange-500',
-                                    'Cancelled' => 'bg-gray-500',
-                                    default => 'bg-gray-500',
-                                };
-                            @endphp
-
-                            <tr class="border-b
-                                    dark:border-gray-700">
-
-                                <td class="px-3 py-3">
-
-                                    <a href="{{ route('visits.detail', $linkedVisit->id) }}"
-                                        class="font-medium
-                                            text-blue-600
-                                            dark:text-blue-400
-                                            hover:underline">
-
-                                        #{{ $linkedVisit->id }}
-
-                                    </a>
-
-                                </td>
-
-                                <td class="px-3 py-3">
-
-                                    {{ $linkedVisit->employee?->name ?? '-' }}
-
-                                </td>
-
-                                <td class="px-3 py-3
-                                        whitespace-nowrap">
-
-                                    {{ $linkedVisit->tanggal_visit?->format('d M Y H:i') ?? '-' }}
-
-                                </td>
-
-                                <td class="px-3 py-3">
-
-                                    <span class="px-2 py-1
-                                                rounded text-xs
-                                                text-white
-                                                whitespace-nowrap
-                                                {{ $visitStatusClass }}">
-
-                                        {{ $linkedVisit->status }}
-
+                    @if ($totalVisits > 0)
+                        <div class="space-y-5 p-5 sm:p-6">
+                            <div>
+                                <div class="mb-2 flex items-center justify-between gap-2 text-sm">
+                                    <span class="font-medium text-gray-700 dark:text-gray-300">Visit Completion</span>
+                                    <span class="font-semibold text-green-700 dark:text-green-400">
+                                        {{ $requiredVisits > 0 ? $progress . '%' : 'N/A' }}
                                     </span>
+                                </div>
+                                <div class="h-2.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+                                     role="progressbar"
+                                     aria-label="Visit completion progress"
+                                     aria-valuemin="0"
+                                     aria-valuemax="100"
+                                     @if ($requiredVisits > 0)
+                                         aria-valuenow="{{ $progress }}"
+                                     @else
+                                         aria-valuetext="No required visits"
+                                     @endif
+                                >
+                                    <div class="h-full rounded-full bg-green-500 transition-all" style="width: {{ $progress }}%"></div>
+                                </div>
+                            </div>
 
-                                </td>
+                            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                <div class="rounded-lg bg-gray-50 p-3 dark:bg-gray-900/40">
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">Total Visits</p>
+                                    <p class="mt-1 text-xl font-bold tabular-nums text-gray-900 dark:text-white">{{ $totalVisits }}</p>
+                                </div>
+                                <div class="rounded-lg bg-green-50 p-3 dark:bg-green-900/20">
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">Finished</p>
+                                    <p class="mt-1 text-xl font-bold tabular-nums text-green-700 dark:text-green-400">{{ $finishedVisits }}</p>
+                                </div>
+                                <div class="rounded-lg bg-amber-50 p-3 dark:bg-amber-900/20">
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">Remaining</p>
+                                    <p class="mt-1 text-xl font-bold tabular-nums text-amber-700 dark:text-amber-400">{{ $remainingVisits }}</p>
+                                </div>
+                                <div class="rounded-lg bg-gray-50 p-3 dark:bg-gray-900/40">
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">Cancelled</p>
+                                    <p class="mt-1 text-xl font-bold tabular-nums text-gray-700 dark:text-gray-300">{{ $cancelledVisits }}</p>
+                                </div>
+                            </div>
 
-                            </tr>
+                            <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                                <table class="w-full text-left text-sm text-gray-600 dark:text-gray-300">
+                                    <thead class="bg-gray-50 text-xs uppercase text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                                        <tr>
+                                            <th scope="col" class="px-4 py-3">Visit</th>
+                                            <th scope="col" class="px-4 py-3">PIC</th>
+                                            <th scope="col" class="px-4 py-3">Date</th>
+                                            <th scope="col" class="px-4 py-3">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                                        @foreach ($linkedVisits->sortBy('tanggal_visit') as $linkedVisit)
+                                            @php
+                                                $visitStatusClass = $statusClasses[$linkedVisit->status ?? ''] ?? $defaultStatusClass;
+                                            @endphp
+                                            <tr class="transition hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                                                <td class="whitespace-nowrap px-4 py-3">
+                                                    <a href="{{ route('visits.detail', $linkedVisit->id) }}"
+                                                       class="font-medium text-blue-600 hover:underline dark:text-blue-400">
+                                                        #{{ $linkedVisit->id }}
+                                                    </a>
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    {{ $linkedVisit->employee?->name ?? '-' }}
+                                                </td>
+                                                <td class="whitespace-nowrap px-4 py-3">
+                                                    {{ $linkedVisit->tanggal_visit?->format('d M Y H:i') ?? '-' }}
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold {{ $visitStatusClass }}">
+                                                        <span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>
+                                                        {{ $linkedVisit->status ?? '-' }}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
 
-                        @endforeach
+                            @if ($cancelledVisits > 0)
+                                <p class="text-xs text-gray-500 dark:text-gray-400">
+                                    {{ $cancelledVisits }} cancelled visit(s) excluded from completion progress.
+                                </p>
+                            @endif
 
-                    </tbody>
-
-                </table>
-
-            </div>
-
-
-            {{-- Cancelled Information --}}
-            @if ($cancelledVisits > 0)
-
-                <p class="mt-4 text-xs text-gray-500
-                        dark:text-gray-400">
-
-                    Cancelled Visits: {{ $cancelledVisits }}.
-                    Excluded from completion progress.
-
-                </p>
-
-            @endif
-
-
-            {{-- Completion Information --}}
-            <div class="mt-4 p-3 rounded-lg
-                        bg-gray-50 text-sm
-                        text-gray-700
-                        dark:bg-gray-700
-                        dark:text-gray-300">
-
-                @if ($detail->status === 'Done')
-
-                    All required visits have been completed.
-
-                @elseif ($detail->status === 'Pending')
-
-                    Waiting for completion approval.
-
-                @elseif ($requiredVisits === 0)
-
-                    All linked visits have been cancelled.
-
-                @elseif ($remainingVisits === 0)
-
-                    All visits are marked as finished.
-                    Ticket completion requires verification.
-
-                @else
-
-                    Waiting for {{ $remainingVisits }}
-                    remaining visit(s) to be completed.
-
-                @endif
-
-            </div>
-
-        </div>
-
-    @endif
-    @php
-        $latestApproval = $detail->completionApprovals->first();
-    @endphp
-    <div class="flex space-x-5 mb-5 text-gray-900 dark:text-white">
-        <p class="text-l ">Created At : </p>
-        <span class="font-sans">{{ $detail->user }}</span>
-    </div>
-    <div class="flex justify-between">
-        {{-- @if ($ticket->editor) --}}
-            <div class="flex space-x-5 mb-5 text-gray-900 dark:text-white">
-                <p class="text-l text-gray-500">Edited By : 
-                    <span class="font-sans">{{ $edit->editor ? $edit->editor->name : '-' }}</span>
-
-                </p>
-            </div>
-            <div class="flex space-x-5 mb-5 text-gray-900 dark:text-white">
-                <p class="text-l text-gray-500">Last edited : 
-                    <span class="font-sans">{{ $edit->updated_at->format('d M Y H:i') }}</span>
-
-                </p>
-            </div>
-        {{-- @endif --}}
-        
-    </div>
-
-
-    <div class="mb-6">
-        <label for="email" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Ticketing ID</label>
-        <p class="block p-2.5 w-full text-sm text-gray-900 bg-gray-50 rounded-lg border border-gray-300 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">{{ $detail->ticketing }}</p>
-    </div> 
-    {{-- <div class="flex justify-between"> --}}
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <div class="flex flex-col">
-                <label for="problem" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Problem</label>
-                <p class="tracking-tight text-gray-500 md:text-lg dark:text-gray-400">{{ $detail->problem }}</p>
-            </div>
-            
-            <div class="flex flex-col">
-                <label for="outlet" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Outlet</label>
-                <p class="tracking-tight text-gray-500 md:text-lg dark:text-gray-400">{{ $detail->outlet->name }}</p>
-            </div>
-        
-            <div class="flex flex-col">
-                <label for="status" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Status</label>
-                <p class="tracking-tight text-gray-500 md:text-lg dark:text-gray-400">{{ $detail->status }}</p>
-            </div>
-        
-            <div class="flex flex-col">
-                <label for="it_name" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">IT Name</label>
-                <p class="tracking-tight text-gray-500 md:text-lg dark:text-gray-400">{{ $detail->employee->name }}</p>
-            </div>
-        
-            <div class="flex flex-col">
-                <label for="start_date" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Start Date</label>
-                <p class="tracking-tight text-gray-500 md:text-lg dark:text-gray-400">
-                    @if (!empty($detail->start_date))
-                        {{ $detail->start_date }}
+                            {{-- 100% visit completion does not imply Ticket Done. --}}
+                            @if ($detail->status === 'Done')
+                                <div class="rounded-lg bg-green-50 p-3 text-sm text-green-800 dark:bg-green-900/20 dark:text-green-300">
+                                    This ticket is marked as Done.
+                                </div>
+                            @elseif ($detail->status === 'Cancel')
+                                <div class="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-300">
+                                    This ticket has been cancelled.
+                                </div>
+                            @elseif ($detail->status === 'Pending')
+                                <div class="rounded-lg bg-purple-50 p-3 text-sm text-purple-800 dark:bg-purple-900/20 dark:text-purple-300">
+                                    Waiting for completion approval.
+                                </div>
+                            @elseif ($requiredVisits === 0)
+                                <div class="rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
+                                    All linked visits have been cancelled. There are no required visits to complete.
+                                </div>
+                            @elseif ($remainingVisits === 0)
+                                <div class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+                                    All required visits are finished. Ticket status remains {{ $detail->status ?? '-' }} until ticket completion is confirmed.
+                                </div>
+                            @else
+                                <div class="rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
+                                    Waiting for {{ $remainingVisits }} remaining visit(s) to be completed.
+                                </div>
+                            @endif
+                        </div>
                     @else
-                        <span class="text-gray-400 italic">Belum ada data</span>
+                        <div class="px-5 py-6 text-sm text-gray-500 dark:text-gray-400 sm:px-6">
+                            No linked visits. Completion is handled through the ticket-only approval flow.
+                        </div>
                     @endif
-                        
-                </p>
-            </div>
-        
-            <div class="flex flex-col">
-                <label for="date_finish" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Date Finish</label>
-                <p class="tracking-tight text-gray-500 md:text-lg dark:text-gray-400">
-                    @if (!@empty($detail->date_finish))
-                        {{ $detail->date_finish }}
-                    @else
-                        <span class="text-gray-400 italic">Belum ada data</span>
-                    @endif
-                </p>
-            </div>
-        </div>
-        
-    {{-- </div> --}}
-    <div class="mb-5">
-        
-        <label for="description" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Description</label>
-        <p id="description" name="description" rows="4" class="block p-2.5 w-full text-lg text-gray-900 bg-gray-50 rounded-lg border border-gray-300 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
-            @if (!@empty($detail->description))
-                        {{ $detail->description }}
-                    @else
-                        <span class="text-gray-400 italic">Belum ada deskripsi</span>
-                    @endif
-        </p>
+                </section>
 
-    </div>
-   @if ($latestApproval)
-
-    @php
-        $approvalClass = match ($latestApproval->status) {
-            'Pending'  => 'bg-purple-500',
-            'Approved' => 'bg-green-500',
-            'Rejected' => 'bg-red-500',
-            default    => 'bg-gray-500',
-        };
-    @endphp
-
-    <div class="mb-6 p-4 border border-gray-200
-                rounded-lg bg-gray-50
-                dark:bg-gray-800 dark:border-gray-700">
-
-        {{-- Header --}}
-        <div class="flex justify-between items-center mb-4">
-
-            <h3 class="font-semibold text-gray-900 dark:text-white">
-                Completion Approval
-            </h3>
-
-            <span class="px-2 py-1 rounded text-white text-xs
-                         {{ $approvalClass }}">
-                {{ $latestApproval->status }}
-            </span>
-
-        </div>
-
-        {{-- Approval Information --}}
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-
-            <div>
-                <p class="text-gray-500 dark:text-gray-400">
-                    Visit ID
-                </p>
-
-                <p class="font-medium text-gray-900 dark:text-white">
-                    {{ $latestApproval->visit_id ? '#' . $latestApproval->visit_id : '-' }}
-                </p>
-            </div>
-
-            <div>
-
-                <p class="text-gray-500 dark:text-gray-400">
-                    Approval Type
-                </p>
-
-                <p class="font-medium text-gray-900 dark:text-white">
-                    {{ $latestApproval->approval_type }}
-                </p>
-
-            </div>
-
-            <div>
-                <p class="text-gray-500 dark:text-gray-400">
-                    Submitted By
-                </p>
-
-                <p class="font-medium text-gray-900 dark:text-white">
-                    {{ $latestApproval->submitter?->name ?? '-' }}
-                </p>
-            </div>
-
-            <div>
-                <p class="text-gray-500 dark:text-gray-400">
-                    Submitted At
-                </p>
-
-                <p class="font-medium text-gray-900 dark:text-white">
-                    {{ $latestApproval->submitted_at?->format('d M Y H:i') ?? '-' }}
-                </p>
-            </div>
-
-            <div>
-                <p class="text-gray-500 dark:text-gray-400">
-                    Reviewed By
-                </p>
-
-                <p class="font-medium text-gray-900 dark:text-white">
-                    {{ $latestApproval->reviewer?->name ?? '-' }}
-                </p>
-            </div>
-
-            @if ($latestApproval->reviewed_at)
-
-                <div>
-                    <p class="text-gray-500 dark:text-gray-400">
-                        Reviewed At
-                    </p>
-
-                    <p class="font-medium text-gray-900 dark:text-white">
-                        {{ $latestApproval->reviewed_at->format('d M Y H:i') }}
-                    </p>
+                {{-- Existing approval history --}}
+                <div class="min-w-0 overflow-x-auto">
+                    @include('completion-approvals.history', ['approvalHistory' => $detail->completionApprovals])
                 </div>
-
-            @endif
-
-        </div>
-
-        {{-- Completion Notes --}}
-        @if ($latestApproval->completion_notes)
-
-            <div class="mt-4 pt-4 border-t dark:border-gray-700">
-
-                <p class="text-sm font-medium text-gray-900 dark:text-white">
-                    Completion Notes
-                </p>
-
-                <p class="mt-1 text-sm text-gray-600
-                          dark:text-gray-300 whitespace-pre-line">
-                    {{ $latestApproval->completion_notes }}
-                </p>
-
+            </article>
+        @empty
+            <div class="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800">
+                No ticket details found.
             </div>
-
-        @endif
-
-        {{-- Pending Information --}}
-        @if ($latestApproval->status === 'Pending')
-
-            <div class="mt-4 p-3 rounded-lg text-sm
-                        bg-purple-100 text-purple-800
-                        dark:bg-gray-700 dark:text-purple-300">
-
-                Waiting for approval from an approver.
-
-            </div>
-
-        @endif
-
-        {{-- Rejection Reason --}}
-        @if ($latestApproval->status === 'Rejected')
-
-            <div class="mt-4 p-3 rounded-lg text-sm
-                        bg-red-50 text-red-800
-                        dark:bg-gray-700 dark:text-red-400">
-
-                <p class="font-semibold">
-                    Rejection Reason
-                </p>
-
-                <p class="mt-1 whitespace-pre-line">
-                    {{ $latestApproval->rejection_reason ?? '-' }}
-                </p>
-
-            </div>
-
-        @endif
-
+        @endforelse
     </div>
-
-@endif
-
-    <label for="" class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Media</label>
-
-    <div x-data="{ open: false, media: '', isVideo: false }">
-        <div class="grid grid-cols-3 gap-4">
-            @foreach ($detail->images as $media)
-                <div class="relative cursor-pointer mb-8"
-                     @click="open = true;
-                             media = '{{ asset('storage/' . $media->path) }}';
-                             isVideo = '{{ pathinfo($media->path, PATHINFO_EXTENSION) }}' === 'mp4'">
-
-                     
-                    @if (pathinfo($media->path, PATHINFO_EXTENSION) === 'mp4')
-                        <video class="w-full h-32 object-cover rounded" muted loop>
-                            <source src="{{ asset('storage/' . $media->path) }}" type="video/mp4">
-                        </video>
-                    @else
-                        <img src="{{ asset('storage/' . $media->path) }}" alt="" class="w-full h-32 object-cover rounded" />
-                    @endif
-                </div>
-            @endforeach
-        </div>
-
-    @include('completion-approvals.history', ['approvalHistory' => $detail->completionApprovals])
-
-    
-        {{-- Modal --}}
-        <div x-show="open" x-transition class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50">
-            <div class="relative">
-                <template x-if="isVideo">
-                    <video controls autoplay class="max-h-[90vh] rounded shadow-lg">
-                        <source :src="media" type="video/mp4">
-                        Your browser does not support the video tag.
-                    </video>
-                </template>
-                <template x-if="!isVideo">
-                    <img :src="media" class="max-h-[90vh] rounded shadow-lg">
-                </template>
-    
-                <button @click="open = false" class="absolute top-2 right-2 text-white bg-red-600 hover:bg-red-700 px-3 py-1 rounded">
-                    Close
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-    
-@endforeach
-
 </x-app-layout>

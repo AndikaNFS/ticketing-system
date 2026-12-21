@@ -212,18 +212,34 @@ class AssetRepairController extends Controller
     {
         $validated = $request->validate([
             // 'status' => 'nullable|in:Repair,Completed',
-            // 'repair_date' => 'nullable|date',
-            // 'completed_at' => 'nullable|required_if:status,Completed|date|after_or_equal:repair_date',
+            'repair_date' => 'required|date',
+            'completed_at' => [
+                $repair->status === 'Completed' ? 'required' : 'prohibited', 'nullable', 'date', 'after_or_equal:repair_date',
+            ],
             'technician' => 'nullable|string|max:255',
             'cost' => 'nullable|numeric|min:0',
             'address' => 'nullable|string|max:1000',
             'description' => 'nullable|string|max:2000',
+        ], [
+            'repair_date.required' =>
+                'Start Date is required.',
+
+            'completed_at.required' =>
+                'Completion Date is required.',
+
+            'completed_at.after_or_equal' =>
+                'Completion Date cannot be earlier than Start Date.',
+
+            'completed_at.prohibited' =>
+                'Repair has not been completed.',
+        
         ]);
 
         $repair->update([
             // 'status' => $validated['status'],
-            // 'repair_date' => $validated['repair_date'],
+            'repair_date' => $validated['repair_date'],
             // 'completed_at' => $validated['completed_at'] ?? null,
+            'completed_at' => $repair->status === 'Completed' ? $validated['completed_at'] : $repair->completed_at,
             'technician' => $validated['technician'],
             'cost' => $validated['cost'] ?? 0,
             'address' => $validated['address'] ?? null,
