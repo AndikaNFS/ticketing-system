@@ -104,20 +104,44 @@
                     <td>{{ $asset->inventory?->device ?? '-' }}</td>
                     <td>{{ $asset->inventory?->brand ?? '-' }}</td>
                     <td>{{ $asset->inventory?->type ?? '-' }}</td>
-                    <td class="image-cell">
+                    {{-- <td class="image-cell">
+
                         @if ($asset->pdf_physical_image)
-                            <img src="{{ $asset->pdf_physical_image }}" alt="" class="asset-image">
+
+                            <img
+                                src="{{ $asset->pdf_physical_image }}"
+                                class="asset-image"
+                            >
+
                         @else
-                        <span class="no-image">No Image</span>
+
+                            <span class="no-image">
+                                No Image
+                            </span>
+
                         @endif
+
                     </td>
                     <td class="image-cell">
+
                         @if ($asset->pdf_serial_image)
-                            <img src="{{ $asset->pdf_serial_image }}" alt="" class="asset-image">
+
+                            <img
+                                src="{{ $asset->pdf_serial_image }}"
+                                class="asset-image"
+                            >
+
                         @else
-                        <span class="no-image">No Image</span>
+
+                            <span class="no-image">
+                                No Image
+                            </span>
+
                         @endif
-                    </td>
+
+                    </td> --}}
+                    @include('inventory.assets.export.photo-cells')
+                    
                     <td>{{ $asset->serial_number ?? '-' }}</td>
                     <td>{{ $asset->inventory?->category?->name ?? '-' }}</td>
                     <td>{{ $asset->outlet?->name ?? '-' }}</td>

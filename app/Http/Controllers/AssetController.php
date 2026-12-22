@@ -529,87 +529,33 @@ class AssetController extends Controller
         );
     }
 
-    public function exportOutletPdf(Outlet $outlet, Request $request) 
+    public function exportOutletPdf(Outlet $outlet, Request $request)
     {
-        $filters = $request->only([
-            'category_id',
-            'source_outlet_id',
-            'search',
-        ]);
+        $filters = $request->only(['category_id', 'source_outlet_id', 'search']);
+        $export = new AssetOutletExport($outlet->id, $filters);
+        $assets = $export->query()->with([
+            'images' => fn ($q) => $q->select('id', 'asset_id', 'image_type', 'image_path')->orderBy('id'),
+        ])->get();
 
-        $export = new AssetOutletExport(
-            $outlet->id,
-            $filters
-        );
-
-        $assets = $export->query()
-            ->with([
-                'images' => function ($query) {
-                    $query->select([
-                        'id',
-                        'asset_id',
-                        'image_path',
-                        'image_type',
-                    ])
-                    ->whereIn('image_type', [
-                        'physical',
-                        'serial_number',
-                    ])
-                    ->orderBy('id');
-                },
-            ])
-            ->get();
-
-        // Inisialisasi Image Manager
-        $manager = new ImageManager(new Driver());
-
+        $service = app(\App\Services\AssetPdfPhoto::class);
+        $pdfPhotos = [];
         foreach ($assets as $asset) {
-
-            // Foto fisik
-            $physicalImage = $asset->images
-                ->firstWhere('image_type', 'physical');
-
-            // Foto serial number
-            $serialImage = $asset->images
-                ->firstWhere('image_type', 'serial_number');
-
-            // Compress foto fisik
-            $asset->pdf_physical_image =
-                $this->compressImageForPdf(
-                    $physicalImage?->image_path,
-                    $manager
-                );
-
-            // Compress foto serial number
-            $asset->pdf_serial_image =
-                $this->compressImageForPdf(
-                    $serialImage?->image_path,
-                    $manager
-                );
-
-            // Lepaskan relasi gambar yang tidak diperlukan
+            $pdfPhotos[$asset->id] = $service->columns($asset);
             $asset->unsetRelation('images');
         }
+        unset($service);
 
-        $pdf = Pdf::loadView(
-            'inventory.assets.export.outlet-pdf',
-            compact('outlet', 'assets')
-        )
-        ->setPaper('a4', 'landscape')
-        ->setOptions([
-            'dpi' => 96,
-            'defaultFont' => 'DejaVu Sans',
-            'isRemoteEnabled' => false,
-            'isFontSubsettingEnabled' => true,
-        ]);
+        $pdf = Pdf::loadView('inventory.assets.export.outlet-pdf',
+            compact('outlet', 'assets', 'pdfPhotos')
+        )->setPaper('a4', 'landscape');
+        unset($pdfPhotos);
 
-        $filename = 'Asset-' .
-            str_replace(' ', '-', $outlet->name) .
-            '-' . now()->format('Ymd-His') .
-            '.pdf';
+        $filename = 'Asset-'.str_replace(' ', '-', $outlet->name)
+            .'-'.now()->format('Ymd-His').'.pdf';
 
         return $pdf->download($filename);
     }
+
 
     private function compressImageForPdf(?string $imagePath, ImageManager $manager): ?string 
     {
