@@ -46,19 +46,23 @@
             text-align: center;
         }
         .asset-image {
-            width: 80px;
-            height: 65px;
-            object-fit: contain;
+            max-width: 85px;
+            max-height: 70px;
         }
 
         .image-cell {
             text-align: center;
             vertical-align: middle;
+            width: 90px;
         }
 
         .no-image {
-            color: #999;
+            color: #9ca3af;
             font-size: 8px;
+        }
+
+        tr {
+            page-break-inside: avoid;
         }
     </style>
 </head>
@@ -101,33 +105,17 @@
                     <td>{{ $asset->inventory?->brand ?? '-' }}</td>
                     <td>{{ $asset->inventory?->type ?? '-' }}</td>
                     <td class="image-cell">
-                        @php
-                            $physicalImage = $asset->images
-                                ->where('image_type', 'physical')
-                                ->first();  
-                        @endphp
-
-                        @if ($physicalImage && file_exists(public_path('storage/' . $physicalImage->image_path)))
-                            <img src="{{ public_path('storage/' . $physicalImage->image_path) }}" class="asset-image" alt="">
-                        
+                        @if ($asset->pdf_physical_image)
+                            <img src="{{ $asset->pdf_physical_image }}" alt="" class="asset-image">
                         @else
-                            <span class="no-image">No Image</span>
+                        <span class="no-image">No Image</span>
                         @endif
                     </td>
                     <td class="image-cell">
-                        @php
-                            $serialImage = $asset->images
-                                ->where('image_type', 'serial_number')
-                                ->first();
-                        @endphp
-
-                        @if ($serialImage && file_exists(public_path('storage/' . $serialImage->image_path)))
-                            <img
-                                src="{{ public_path('storage/' . $serialImage->image_path) }}"
-                                class="asset-image"
-                            >
+                        @if ($asset->pdf_serial_image)
+                            <img src="{{ $asset->pdf_serial_image }}" alt="" class="asset-image">
                         @else
-                            <span class="no-image">No Image</span>
+                        <span class="no-image">No Image</span>
                         @endif
                     </td>
                     <td>{{ $asset->serial_number ?? '-' }}</td>

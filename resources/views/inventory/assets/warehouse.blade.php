@@ -192,7 +192,7 @@
                                             </div>
                                         </li>
 
-                                        {{-- <li>
+                                        <li>
                                             <button type="button"
                                                     onclick="document.getElementById('importPhotoModal').classList.remove('hidden')"
                                                     class="flex w-full items-center rounded-lg px-3 py-2.5
@@ -201,7 +201,7 @@
                                                 <i class="fa-solid fa-images mr-2"></i>
                                                 Import Foto
                                             </button>
-                                        </li> --}}
+                                        </li>
                                         <div class="w-full p-2 bg-gray-400  text-center">
                                             <span class=" text-sm text-gray-900 ">Selected Action</span>
 
@@ -596,6 +596,99 @@
         </div>
 
     </div>
+
+    {{-- Modal Import Foto --}}
+        <div
+            id="importPhotoModal"
+            class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+            <div class="w-full max-w-lg p-6 bg-white rounded-lg shadow-lg dark:bg-gray-800">
+
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                        Import Foto Asset
+                    </h3>
+
+                    <button
+                        type="button"
+                        onclick="document.getElementById('importPhotoModal').classList.add('hidden')"
+                        class=" text-gray-500 hover:text-gray-700"
+                    >
+                        &times;
+                    </button>
+                </div>
+
+                <p class="mb-4 text-sm text-gray-600 dark:text-gray-300">
+                    Import foto fisik dan foto Serial Number untuk Asset
+                    yang saat ini berada di {{ $outlet->name }}.
+                </p>
+
+                <form
+                    action="{{ route('assets.images.import-zip', $outlet) }}"
+                    method="POST"
+                    enctype="multipart/form-data"
+                >
+                    @csrf
+
+                    <div class="mb-4">
+                        <label
+                            for="zip_file"
+                            class="block mb-2 text-sm font-medium text-gray-900 dark:text-white"
+                        >
+                            Pilih File ZIP
+                        </label>
+
+                        <input
+                            type="file"
+                            name="zip_file"
+                            id="zip_file"
+                            accept=".zip"
+                            required
+                            class="block w-full text-sm border border-gray-300 rounded-lg cursor-pointer dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                        >
+
+                        {{-- <select name="image_type" class="rounded-lg border-gray-300 dark:bg-gray-700 dark:text-white">
+                            <option value="physical">Foto Fisik Asset</option>
+                            <option value="serial_number">Foto Serial Number</option>
+                        </select> --}}
+
+                        @error('zip_file')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="p-3 mb-4 text-xs text-gray-600 bg-gray-100 rounded-lg dark:bg-gray-700 dark:text-gray-300">
+                        <p class="font-semibold mb-2">Contoh nama file:</p>
+
+                        <p>2611080305001.jpg</p>
+                        <p>2611080305001_SN.jpg</p>
+                        <p>2611080305002.jpg</p>
+                        <p>2611080305002_SN.jpg</p>
+
+                        <p class="mt-2">
+                            Tanpa _SN = Foto fisik. Dengan _SN = Foto Serial Number.
+                        </p>
+                    </div>
+
+                    <div class="flex justify-end gap-2">
+                        <button
+                            type="button"
+                            onclick="document.getElementById('importPhotoModal').classList.add('hidden')"
+                            class="px-4 py-2 text-sm text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300"
+                        >
+                            Batal
+                        </button>
+
+                        <button
+                            type="submit"
+                            class="px-4 py-2 text-sm text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                        >
+                            Import Foto
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
