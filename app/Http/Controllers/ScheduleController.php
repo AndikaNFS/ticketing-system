@@ -2,275 +2,149 @@
 
 namespace App\Http\Controllers;
 
-use App\Exports\ScheduleExport;
+use App\Exports\WeeklySupportExport;
+use App\Http\Controllers\Concerns\SavesWeeklySchedule;
 use App\Models\Employee;
 use App\Models\Schedule;
-use App\Services\HolidayService;
+use App\Support\ScheduleLabel;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon as SupportCarbon;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ScheduleController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index(Request $request, Employee $employee)
+    use SavesWeeklySchedule;
+
+    private function authorizeEditor(): void
     {
-        
-        $bulan = $request->input('bulan', now()->format('Y-m'));
-        
-
-        $startOfMonth = Carbon::parse($bulan)->startOfMonth()->startOfWeek(Carbon::SATURDAY);
-        $endOfMonth = Carbon::parse($bulan)->endOfMonth()->endOfWeek(Carbon::FRIDAY);
-
-        // BUat array minggu
-        $week = [];
-        $weekStart = $startOfMonth->copy();
-
-        while ($weekStart <= $endOfMonth) {
-            $weekEnd = $weekStart->copy()->addDay(6);
-
-            $weeks[] = [
-                'start' => $weekStart->copy(),
-                'end' => $weekEnd->copy(),
-                'dates' => collect(),
-            ];
-
-            $weekStart = $weekStart->copy()->addWeek();
-        }
-
-        // Ambil pegawai dengan jadwal antara awal hingga akhir bulan
-        $employees = Employee::with(['schedules' => function ($query) use ($startOfMonth, $endOfMonth) {
-            $query->whereBetween('date', [$startOfMonth, $endOfMonth]);
-        }])
-        ->active()
-        ->where('name', '!=', 'All')
-        ->get();
-
-
-        // Isi tanggal per minggu
-        foreach ($weeks as &$week) {
-            $dates = collect();
-            for ($date = $week['start']->copy(); $date <= $week['end']; $date->addDay()) {
-                $dates->push($date->copy());
-            }
-            $week['dates'] = $dates;
-        }
-
-        return view('admin.schedules.index', compact('employees', 'weeks', 'bulan'));
-        // return view('admin.schedules.index', compact('dates', 'bulan'));
+        abort_unless(auth()->user()?->hasAnyRole(['superadmin', 'admin1', 'admin']), 403);
     }
 
+    private function month(Request $request): string
+    {
+        return $request->validate(['bulan' => ['sometimes', 'date_format:Y-m']])['bulan']
+            ?? now()->format('Y-m');
+    }
+
+    private function weeks(string $bulan): array
+    {
+        $first = CarbonImmutable::parse($bulan.'-01');
+        $weeks = [];
+        for ($start = $first->startOfWeek(CarbonImmutable::SATURDAY);
+             $start->lte($first->endOfMonth()); $start = $start->addWeek()) {
+            $weeks[] = [
+                'start' => $start, 'end' => $start->addDays(6),
+                'dates' => collect(range(0, 6))->map(fn ($n) => $start->addDays($n)->locale('id')),
+            ];
+        }
+        return $weeks;
+    }
+
+    public function index(Request $request)
+    {
+        $bulan = $this->month($request);
+        $weeks = $this->weeks($bulan);
+        $range = [$weeks[0]['start']->toDateString(), end($weeks)['end']->toDateString()];
+        $employees = Employee::active()->where('name', '!=', 'All')
+            ->with(['schedules' => fn ($q) => $q->whereBetween('date', $range)])->get();
+        foreach ($employees as $employee) {
+            $employee->setRelation('schedules', $employee->schedules->toBase()->keyBy('date'));
+        }
+        $canEdit = auth()->user()?->hasAnyRole(['superadmin', 'admin1', 'admin']);
+        return view('admin.schedules.index', compact('bulan', 'weeks', 'employees', 'canEdit'));
+    }
 
     public function showMonth(Request $request)
     {
-        $bulan = $request->input('bulan', now()->format('Y-m'));
-        $start = Carbon::parse($bulan)->startOfMonth();
-        $end = Carbon::parse($bulan)->endOfMonth();
-
-        $dates = collect();
-        for ($date = $start->copy(); $date <= $end; $date->addDay()) {
-            $dates->push([
-                'tanggal' => $date->toDateString(),
-                'hari' => $date->locale('id')->isoFormat('dddd'),
-            ]);
-        }
-
-        return view('admin.schedules.index', compact('dates', 'bulan'));
+        return $this->index($request);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create()
     {
-
-        // $employee = Employee::findOrFail($id);
-        $start = Carbon::now()->startOfWeek(Carbon::SATURDAY);
-        $end = $start->copy()->addDays(6); // Senin - Minggu
-
-        $dates = collect();
-        for ($date = $start->copy(); $date <= $end; $date->addDay()) {
-            $dates->push($date->copy());
-        }
-
-        // $existing = $employee->schedules()->whereBetween('date', [$start, $end])->get()->keyBy('date');
-        return view('admin.schedules.edit', compact('employee', 'dates', 'existing'));
+        return redirect()->route('schedules.index');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request, $id)
+    private function weeklyView($id, $start_date, string $view)
     {
         $employee = Employee::findOrFail($id);
-
-        foreach ($request->input('schedule') as $date => $data) {
-            Schedule::updateOrCreate(
-                ['employee_id' => $employee->id, 'date' => $date],
-                ['status' => $data['status'], 'remarks' => $data['remarks'] ?? null]
-            );
-        }
-
-        $start_date = $request->query('start_date');
-
-        // dd($employee->id);
-        // return redirect()->route('schedules.edit.weekly', ['id' => $employee->id, 'start_date' => $start_date,])->with('Success', 'Jadwal berhasil disimpan');
-        return redirect()->route('schedules.index')->with('Success', 'Jadwal berhasil disimpan');
+        $day = $start_date ?: now()->toDateString();
+        validator(['date' => $day], ['date' => 'required|date_format:Y-m-d'])->validate();
+        $start = CarbonImmutable::parse($day)->startOfWeek(CarbonImmutable::SATURDAY);
+        $end = $start->addDays(6);
+        $bulan = request()->has('bulan') ? $this->month(request()) : $start->addDays(3)->format('Y-m');
+        $dates = collect(range(0, 6))->map(fn ($n) => $start->addDays($n)->locale('id'));
+        $existing = $employee->schedules()->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->get()->keyBy('date');
+        return view('admin.schedules.'.$view, compact('employee', 'dates', 'existing', 'start', 'end', 'bulan'));
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id, $start_date)
+    public function show($id, $start_date = null)
     {
-        $employee = Employee::findOrFail($id);
-
-        $start = $start_date
-            ? Carbon::parse($start_date)->startOfWeek(Carbon::SATURDAY)
-            : Carbon::now()->startOfWeek(Carbon::SATURDAY);
-
-        $end = $start->copy()->addDays(6);
-
-        $dates = collect();
-        for ($date = $start->copy(); $date <= $end; $date->addDay()) {
-            $dates->push($date->copy());
-        }
-
-        $existing = $employee->schedules()
-            ->whereBetween('date', [$start, $end])
-            ->get()
-            ->keyBy('date');
-
-        return view('admin.schedules.detail', compact('employee', 'dates', 'existing', 'start', 'end'));
-
+        return $this->weeklyView($id, $start_date, 'detail');
     }
 
-
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit($id, $start_date = null)
     {
-
-        $employee = Employee::findOrFail($id);
-        $start = $start_date
-            ? Carbon::parse($start_date)->startOfWeek(Carbon::SATURDAY)
-            : Carbon::now()->startOfWeek(Carbon::SATURDAY);
-        
-        $end = $start->copy()->addDays(6);
-
-        $dates = collect();
-        for ($date = $start->copy(); $date <= $end; $date->addDay()) {
-            $dates->push($date->copy());
-        }
-
-        $existing = $employee->schedules()->whereBetween('date', [$start, $end])->get()->keyBy('date');
-        return view('admin.schedules.edit', compact('employee', 'dates', 'existing'));
+        $this->authorizeEditor();
+        return $this->weeklyView($id, $start_date, 'edit');
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, string $id)
     {
-        //
+        abort(405);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(string $id)
     {
-        //
+        abort(405);
     }
 
     public function exportPdf(Request $request)
     {
-         $bulan = $request->input('bulan', now()->format('Y-m'));
-
-        $schedules = $this->getScheduleData($bulan); // fungsi custom untuk ambil data
-        $pdf = Pdf::loadView('admin.schedules.exports.schedule-pdf', compact('schedules', 'bulan'));
-
-        return $pdf->download("jadwal-it-support-$bulan.pdf");
+        $bulan = $this->month($request);
+        $schedules = $this->getScheduleData($bulan);
+        return Pdf::loadView('admin.schedules.exports.weekly-support', compact('bulan', 'schedules'))
+            ->setPaper('a4', 'landscape')->download("jadwal-it-support-$bulan.pdf");
     }
 
     public function exportExcel(Request $request)
     {
-        $bulan = $request->input('bulan', now()->format('Y-m'));
-        return Excel::download(new ScheduleExport($bulan), "jadwal-it-support-$bulan.xlsx");
+        $bulan = $this->month($request);
+        return Excel::download(new WeeklySupportExport($this->getScheduleData($bulan)), "jadwal-it-support-$bulan.xlsx");
     }
+
     public function getScheduleData($bulan)
-{
-    $startDate = Carbon::parse($bulan)->startOfMonth();
-    $endDate = Carbon::parse($bulan)->endOfMonth();
-
-    // Ambil data schedule dan group by employee_id
-    $scheduleData = Schedule::with('employee')
-        ->whereBetween('date', [$startDate, $endDate])
-        ->get()
-        ->groupBy('employee_id');
-
-    // Ambil employee yang memiliki jadwal
-    $employees = Employee::whereIn('id', $scheduleData->keys())->get();
-
-    $weeks = [];
-    $current = $startDate->copy()->startOfWeek(Carbon::SATURDAY);
-
-    while ($current->lte($endDate)) {
-        $weekStart = $current->copy();
-        $weekEnd = $current->copy()->addDays(6);
-
-        $dates = [];
-        for ($d = 0; $d < 7; $d++) {
-            $date = $weekStart->copy()->addDays($d);
-            if ($date->gt($endDate)) break;
-            $dates[] = $date->format('Y-m-d');
-        }
-
-        $employeeRows = [];
-
-        foreach ($employees as $employee) {
-            $days = [];
-            $totalWork = 0;
-            $totalOff = 0;
-            $remarks = '';
-
-            foreach ($dates as $date) {
-                $record = $scheduleData[$employee->id]->firstWhere('date', $date);
-                if ($record) {
-                    $days[] = $record->status;
-                    if ($record->status === 'Work') $totalWork++;
-                    if ($record->status === 'Off') $totalOff++;
-                    if ($record->remarks) $remarks = $record->remarks;
-                } else {
-                    $days[] = '-';
+    {
+        $month = CarbonImmutable::parse($bulan.'-01');
+        $records = Schedule::with('employee')
+            ->whereBetween('date', [$month->toDateString(), $month->endOfMonth()->toDateString()])
+            ->orderBy('employee_id')->orderBy('date')->get()->toBase()->groupBy('employee_id')
+            ->map(fn ($rows) => $rows->keyBy('date'));
+        $result = [];
+        foreach ($this->weeks($bulan) as $week) {
+            $dates = $week['dates']->filter(fn ($date) => $date->format('Y-m') === $bulan)
+                ->map(fn ($date) => $date->toDateString())->values()->all();
+            $employees = [];
+            foreach ($records as $rows) {
+                $employee = $rows->first()->employee;
+                if (!$employee) {
+                    continue;
                 }
+                $selected = $rows->only($dates);
+                $employees[] = [
+                    'name' => $employee->name, 'position' => $employee->position,
+                    'days' => array_map(fn ($day) => ScheduleLabel::text($rows->get($day)), $dates),
+                    'total_work' => $selected->where('status', 'Work')->count(),
+                    'total_off' => $selected->where('status', 'Off')->count(),
+                    'remarks' => $selected->pluck('remarks')->filter(fn ($v) => filled($v))->unique()->implode(', '),
+                ];
             }
-
-            $employeeRows[] = [
-                'name' => $employee->name,
-                'position' => $employee->position,
-                'days' => $days,
-                'total_work' => $totalWork,
-                'total_off' => $totalOff,
-                'remarks' => $remarks
+            $result[] = [
+                'start' => $week['start']->format('d M'), 'end' => $week['end']->format('d M'),
+                'dates' => $dates, 'employees' => $employees,
             ];
         }
-
-        $weeks[] = [
-            'start' => $weekStart->format('d M'),
-            'end' => $weekEnd->format('d M'),
-            'dates' => $dates,
-            'employees' => $employeeRows
-        ];
-
-        $current->addWeek();
+        return $result;
     }
-
-    return $weeks;
-}
 }
